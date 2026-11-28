@@ -5,7 +5,7 @@ use winit::{
     application::ApplicationHandler,
     dpi::LogicalSize,
     event::WindowEvent,
-    event_loop::ActiveEventLoop,
+    event_loop::{self, ActiveEventLoop, EventLoop},
     window::{Window, WindowId},
 };
 
@@ -45,7 +45,8 @@ impl ApplicationHandler for App {
 }
 
 impl App {
-    pub fn new_vulkan(title: String, height: u32, width: u32, backend: VulkanBackend) -> Self {
+    pub fn new_vulkan(title: String, height: u32, width: u32, event_loop: &EventLoop<()>) -> Self {
+        let backend = VulkanBackend::new(event_loop, height as f32, width as f32).unwrap();
         Self {
             title,
             height,

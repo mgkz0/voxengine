@@ -1,5 +1,6 @@
 pub mod allocator;
 pub mod device;
+pub mod draw;
 pub mod framebuffer;
 pub mod instance;
 pub mod pipeline;
@@ -36,9 +37,9 @@ pub struct VulkanBackend {
     framebuffers: Vec<Arc<Framebuffer>>,
     mem_allocator: Option<Arc<StandardMemoryAllocator>>,
     cbuffer_allocator: Option<Arc<StandardCommandBufferAllocator>>,
-    command_buffers: Vec<Arc<PrimaryAutoCommandBuffer>>,
     graphics_pipeline: Option<Arc<GraphicsPipeline>>,
     viewport: Viewport,
+    command_buffers: Vec<Arc<PrimaryAutoCommandBuffer>>,
 }
 
 impl GraphicsBackend for VulkanBackend {
@@ -51,7 +52,7 @@ impl GraphicsBackend for VulkanBackend {
         self.init_framebuffers();
         self.init_allocator();
         self.init_command_buffer_allocator();
-        self.init_clear_command_buffers();
+        self.init_pipeline();
         Ok(())
     }
 }
@@ -75,9 +76,9 @@ impl VulkanBackend {
             framebuffers: Vec::new(),
             mem_allocator: None,
             cbuffer_allocator: None,
-            command_buffers: Vec::new(),
             graphics_pipeline: None,
             viewport,
+            command_buffers: Vec::new(),
         })
     }
 }

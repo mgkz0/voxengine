@@ -32,9 +32,9 @@ impl Mesh {
 
 impl VulkanBackend {
     pub fn build_mesh(&self, vertices: Vec<V>, indices: Option<Vec<u32>>) -> Mesh {
-        let vertex_buffer = self.build_buffer(vertices, BufferUsage::VERTEX_BUFFER);
+        let vertex_buffer = self.get_gpu_buffer(vertices, BufferUsage::VERTEX_BUFFER);
         let index_buffer = match indices {
-            Some(indices) => Some(self.build_buffer(indices, BufferUsage::INDEX_BUFFER)),
+            Some(indices) => Some(self.get_gpu_buffer(indices, BufferUsage::INDEX_BUFFER)),
             None => None,
         };
 
