@@ -31,5 +31,5 @@ pub trait GraphicsBackend {
 
     fn resize(&mut self, size: PhysicalSize<u32>, meshes: &[Mesh]);
 
-    fn draw(&mut self, meshes: &[Mesh], window: &Arc<Window>);
+    fn draw(&mut self, meshes: &[Mesh], size: PhysicalSize<u32>);
 }

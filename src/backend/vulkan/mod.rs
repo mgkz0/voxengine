@@ -57,14 +57,13 @@ impl GraphicsBackend for VulkanBackend {
         //TODO add error handling for potential panics
         self.init_surface(window)?;
         self.init_device_with_queue()?;
-        self.set_swapchain(window);
+        self.set_swapchain(window.inner_size());
         self.init_render_pass();
         self.init_framebuffers();
         self.init_allocator();
         self.init_command_buffer_allocator();
         self.pipeline = Some(self.get_pipeline());
         self.fences = vec![None; self.images.len()];
-        self.prev_fence_idx = 0;
         Ok(())
     }
 
@@ -74,7 +73,7 @@ impl GraphicsBackend for VulkanBackend {
         self.command_buffers = self.get_command_buffers(meshes)
     }
 
-    fn draw(&mut self, meshes: &[Mesh], window: &Arc<Window>) {
+    fn draw(&mut self, meshes: &[Mesh], size: PhysicalSize<u32>) {
         if self.command_buffers.is_empty() {
             self.command_buffers = self.get_command_buffers(meshes);
         }
@@ -84,13 +83,13 @@ impl GraphicsBackend for VulkanBackend {
             {
                 Ok(r) => r,
                 Err(VulkanError::OutOfDate) => {
-                    self.set_swapchain(window);
+                    self.set_swapchain(size);
                     return;
                 }
                 Err(e) => panic!("failed to acquire next image: {e}"),
             };
         if suboptimal {
-            self.set_swapchain(window);
+            self.set_swapchain(size);
         }
 
         if let Some(image_fence) = &self.fences[image_idx as usize] {
@@ -130,7 +129,7 @@ impl GraphicsBackend for VulkanBackend {
         self.fences[image_idx as usize] = match future.map_err(Validated::unwrap) {
             Ok(value) => Some(Arc::new(value)),
             Err(VulkanError::OutOfDate) => {
-                self.set_swapchain(window);
+                self.set_swapchain(size);
                 return;
             }
             Err(e) => {

@@ -46,7 +46,7 @@ impl ApplicationHandler for App {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::RedrawRequested => {
                 self.backend
-                    .draw(&self.objects, self.window.as_ref().unwrap());
+                    .draw(&self.objects, self.window.as_ref().unwrap().inner_size());
             }
             WindowEvent::Resized(size) => {
                 self.backend.resize(size, &self.objects);
