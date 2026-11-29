@@ -32,7 +32,7 @@ impl VulkanBackend {
     pub fn init_framebuffers(&mut self) {
         let render_pass = self.render_pass.as_ref().expect("No render_pass");
         self.framebuffers = self
-            .swapchain_images
+            .images
             .iter()
             .map(|image| {
                 let view = ImageView::new_default(image.clone()).unwrap();

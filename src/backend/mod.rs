@@ -1,6 +1,8 @@
 use std::sync::Arc;
 use thiserror::Error;
-use winit::window::Window;
+use winit::{dpi::PhysicalSize, window::Window};
+
+use crate::backend::vulkan::vertex::Mesh;
 
 pub mod vulkan;
 
@@ -26,4 +28,8 @@ pub enum GraphicsError {
 
 pub trait GraphicsBackend {
     fn init_from_runtime(&mut self, window: &Arc<Window>) -> Result<(), GraphicsError>;
+
+    fn resize(&mut self, size: PhysicalSize<u32>, meshes: &[Mesh]);
+
+    fn draw(&mut self, meshes: &[Mesh], window: &Arc<Window>);
 }

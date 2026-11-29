@@ -1,12 +1,12 @@
 use std::sync::Arc;
 
 use crate::backend::vulkan::VulkanBackend;
-use vulkano::image::ImageUsage;
+use vulkano::image::{Image, ImageUsage};
 use vulkano::swapchain::{Swapchain, SwapchainCreateInfo};
 use winit::window::Window;
 
 impl VulkanBackend {
-    pub fn init_swapchain(&mut self, window: &Arc<Window>) {
+    fn get_swapchain(&mut self, window: &Arc<Window>) -> (Arc<Swapchain>, Vec<Arc<Image>>) {
         let device = self.device.as_ref().expect("No device");
         let surface = self.surface.as_ref().expect("No surface");
         let dims = window.inner_size();
@@ -21,7 +21,7 @@ impl VulkanBackend {
             .unwrap()[0]
             .0;
 
-        let (swapchain, images) = Swapchain::new(
+        Swapchain::new(
             device.clone(),
             surface.clone(),
             SwapchainCreateInfo {
@@ -33,8 +33,12 @@ impl VulkanBackend {
                 ..Default::default()
             },
         )
-        .unwrap();
+        .unwrap()
+    }
+
+    pub fn set_swapchain(&mut self, window: &Arc<Window>) {
+        let (swapchain, images) = self.get_swapchain(window);
         self.swapchain = Some(swapchain);
-        self.swapchain_images = images
+        self.images = images;
     }
 }

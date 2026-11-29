@@ -1,4 +1,4 @@
-use crate::backend::vulkan::{VulkanBackend, vertex::V};
+use crate::backend::vulkan::{VulkanBackend, vertex::Mesh};
 use std::sync::Arc;
 use vulkano::{
     buffer::{Buffer, BufferContents, BufferCreateInfo, BufferUsage, Subbuffer},
@@ -54,40 +54,42 @@ impl VulkanBackend {
         .unwrap()
     }
 
-    pub fn get_command_buffers(
-        &mut self,
-        vertex_buffer: Subbuffer<[V]>,
-    ) -> Vec<Arc<PrimaryAutoCommandBuffer>> {
-        unsafe {
-            self.framebuffers
-                .iter()
-                .map(|framebuffer| {
-                    let mut builder =
-                        self.get_command_buffer_builder(CommandBufferUsage::MultipleSubmit);
-                    builder
-                        .begin_render_pass(
-                            RenderPassBeginInfo {
-                                clear_values: vec![Some([0.0, 0.0, 1.0, 1.0].into())],
-                                ..RenderPassBeginInfo::framebuffer(framebuffer.clone())
-                            },
-                            SubpassBeginInfo {
-                                contents: SubpassContents::Inline,
-                                ..Default::default()
-                            },
-                        )
-                        .unwrap()
-                        .bind_pipeline_graphics(self.graphics_pipeline.as_ref().unwrap().clone())
-                        .unwrap()
-                        .bind_vertex_buffers(0, vertex_buffer.clone())
-                        .unwrap()
-                        .draw(vertex_buffer.len() as u32, 1, 0, 0)
-                        .unwrap()
-                        .end_render_pass(Default::default())
-                        .unwrap();
+    pub fn get_command_buffers(&mut self, meshes: &[Mesh]) -> Vec<Arc<PrimaryAutoCommandBuffer>> {
+        let mut command_buffers: Vec<Arc<PrimaryAutoCommandBuffer>> = Vec::new();
 
-                    builder.build().unwrap()
-                })
-                .collect()
+        unsafe {
+            for fb in self.framebuffers.iter() {
+                let mut builder =
+                    self.get_command_buffer_builder(CommandBufferUsage::MultipleSubmit);
+
+                builder
+                    .begin_render_pass(
+                        RenderPassBeginInfo {
+                            clear_values: vec![Some([0.0, 0.0, 1.0, 1.0].into())],
+                            ..RenderPassBeginInfo::framebuffer(fb.clone())
+                        },
+                        SubpassBeginInfo {
+                            contents: SubpassContents::Inline,
+                            ..Default::default()
+                        },
+                    )
+                    .unwrap()
+                    .bind_pipeline_graphics(self.pipeline.as_ref().unwrap().clone())
+                    .unwrap();
+
+                for mesh in meshes {
+                    let (verticies, _) = self.get_mesh_buffers(mesh.clone());
+                    builder
+                        .bind_vertex_buffers(0, verticies.clone())
+                        .unwrap()
+                        .draw(verticies.len() as u32, 1, 0, 0)
+                        .unwrap();
+                }
+
+                builder.end_render_pass(Default::default()).unwrap();
+                command_buffers.push(builder.build().unwrap());
+            }
         }
+        command_buffers
     }
 }

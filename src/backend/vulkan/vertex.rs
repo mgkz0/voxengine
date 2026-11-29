@@ -19,25 +19,26 @@ impl V {
     }
 }
 
+#[derive(Clone)]
 pub struct Mesh {
-    pub vertex: Subbuffer<[V]>,
-    pub index: Option<Subbuffer<[u32]>>,
+    pub vertices: Vec<V>,
+    pub indices: Option<Vec<u32>>,
 }
 
 impl Mesh {
-    pub fn new(vertex: Subbuffer<[V]>, index: Option<Subbuffer<[u32]>>) -> Self {
-        Self { vertex, index }
+    pub fn new(vertices: Vec<V>, indices: Option<Vec<u32>>) -> Self {
+        Self { vertices, indices }
     }
 }
 
 impl VulkanBackend {
-    pub fn build_mesh(&self, vertices: Vec<V>, indices: Option<Vec<u32>>) -> Mesh {
-        let vertex_buffer = self.get_gpu_buffer(vertices, BufferUsage::VERTEX_BUFFER);
-        let index_buffer = match indices {
+    pub fn get_mesh_buffers(&self, mesh: Mesh) -> (Subbuffer<[V]>, Option<Subbuffer<[u32]>>) {
+        let vertex_buffer = self.get_gpu_buffer(mesh.vertices, BufferUsage::VERTEX_BUFFER);
+        let index_buffer = match mesh.indices {
             Some(indices) => Some(self.get_gpu_buffer(indices, BufferUsage::INDEX_BUFFER)),
             None => None,
         };
 
-        Mesh::new(vertex_buffer, index_buffer)
+        (vertex_buffer, index_buffer)
     }
 }

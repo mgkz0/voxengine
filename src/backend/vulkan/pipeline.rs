@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use crate::backend::vulkan::{
     VulkanBackend,
     shaders::{fs, vs},
@@ -21,7 +23,7 @@ use vulkano::{
 };
 
 impl VulkanBackend {
-    pub fn init_pipeline(&mut self) {
+    pub fn get_pipeline(&mut self) -> Arc<GraphicsPipeline> {
         let vs = vs::load(self.device.as_ref().unwrap().clone())
             .expect("failed to create shader module");
         let fs = fs::load(self.device.as_ref().unwrap().clone())
@@ -49,7 +51,7 @@ impl VulkanBackend {
         .unwrap();
         let subpass = Subpass::from(render_pass.clone(), 0).unwrap();
 
-        let pipeline = GraphicsPipeline::new(
+        GraphicsPipeline::new(
             device.clone(),
             None,
             GraphicsPipelineCreateInfo {
@@ -70,7 +72,6 @@ impl VulkanBackend {
                 ..GraphicsPipelineCreateInfo::layout(layout)
             },
         )
-        .unwrap();
-        self.graphics_pipeline = Some(pipeline);
+        .unwrap()
     }
 }

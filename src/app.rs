@@ -1,11 +1,14 @@
 use std::sync::Arc;
 
-use crate::backend::{GraphicsBackend, vulkan::VulkanBackend};
+use crate::backend::{
+    GraphicsBackend,
+    vulkan::{VulkanBackend, vertex::Mesh},
+};
 use winit::{
     application::ApplicationHandler,
     dpi::LogicalSize,
     event::WindowEvent,
-    event_loop::{self, ActiveEventLoop, EventLoop},
+    event_loop::{ActiveEventLoop, EventLoop},
     window::{Window, WindowId},
 };
 
@@ -15,6 +18,7 @@ pub struct App {
     pub width: u32,
     pub window: Option<Arc<Window>>,
     pub backend: Box<dyn GraphicsBackend>,
+    pub objects: Vec<Mesh>,
 }
 
 impl ApplicationHandler for App {
@@ -38,8 +42,16 @@ impl ApplicationHandler for App {
         _window_id: WindowId,
         event: WindowEvent,
     ) {
-        if let WindowEvent::CloseRequested = event {
-            event_loop.exit();
+        match event {
+            WindowEvent::CloseRequested => event_loop.exit(),
+            WindowEvent::RedrawRequested => {
+                self.backend
+                    .draw(&self.objects, self.window.as_ref().unwrap());
+            }
+            WindowEvent::Resized(size) => {
+                self.backend.resize(size, &self.objects);
+            }
+            _ => return,
         }
     }
 }
@@ -53,6 +65,7 @@ impl App {
             width,
             window: None,
             backend: Box::new(backend),
+            objects: Vec::new(),
         }
     }
 }
