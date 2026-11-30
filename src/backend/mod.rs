@@ -2,7 +2,7 @@ use std::sync::Arc;
 use thiserror::Error;
 use winit::{dpi::PhysicalSize, window::Window};
 
-use crate::backend::vulkan::vertex::Mesh;
+use crate::objects::mesh::Mesh;
 
 pub mod vulkan;
 

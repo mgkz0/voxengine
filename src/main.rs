@@ -1,62 +1,39 @@
 pub mod app;
 pub mod backend;
+pub mod objects;
 
 use crate::{
     app::App,
-    backend::vulkan::{
-        VulkanBackend,
-        vertex::{Mesh, V},
-    },
+    objects::mesh::{Mesh, V},
 };
-use vulkano::pipeline::graphics::viewport::Viewport;
+use glam::Vec3;
 use winit::event_loop::EventLoop;
 
 pub fn build_cube() -> Mesh {
     let vertices = vec![
-        // Front face (+Z)
-        V::new(-0.5, -0.5, 0.5),
-        V::new(0.5, -0.5, 0.5),
-        V::new(0.5, 0.5, 0.5),
-        V::new(-0.5, -0.5, 0.5),
-        V::new(0.5, 0.5, 0.5),
-        V::new(-0.5, 0.5, 0.5),
-        // Back face (-Z)
-        V::new(0.5, -0.5, -0.5),
-        V::new(-0.5, -0.5, -0.5),
-        V::new(-0.5, 0.5, -0.5),
-        V::new(0.5, -0.5, -0.5),
-        V::new(-0.5, 0.5, -0.5),
-        V::new(0.5, 0.5, -0.5),
-        // Right face (+X)
-        V::new(0.5, -0.5, 0.5),
-        V::new(0.5, -0.5, -0.5),
-        V::new(0.5, 0.5, -0.5),
-        V::new(0.5, -0.5, 0.5),
-        V::new(0.5, 0.5, -0.5),
-        V::new(0.5, 0.5, 0.5),
-        // Left face (-X)
-        V::new(-0.5, -0.5, -0.5),
-        V::new(-0.5, -0.5, 0.5),
-        V::new(-0.5, 0.5, 0.5),
-        V::new(-0.5, -0.5, -0.5),
-        V::new(-0.5, 0.5, 0.5),
-        V::new(-0.5, 0.5, -0.5),
-        // Top face (+Y)
-        V::new(-0.5, 0.5, 0.5),
-        V::new(0.5, 0.5, 0.5),
-        V::new(0.5, 0.5, -0.5),
-        V::new(-0.5, 0.5, 0.5),
-        V::new(0.5, 0.5, -0.5),
-        V::new(-0.5, 0.5, -0.5),
-        // Bottom face (-Y)
-        V::new(-0.5, -0.5, -0.5),
-        V::new(0.5, -0.5, -0.5),
-        V::new(0.5, -0.5, 0.5),
-        V::new(-0.5, -0.5, -0.5),
-        V::new(0.5, -0.5, 0.5),
-        V::new(-0.5, -0.5, 0.5),
+        // Front (+Z)
+        V::new(Vec3::new(-0.5, -0.5, 0.5), Vec3::new(1.0, 0.0, 0.0)),
+        V::new(Vec3::new(0.5, -0.5, 0.5), Vec3::new(0.0, 1.0, 0.0)),
+        V::new(Vec3::new(0.5, 0.5, 0.5), Vec3::new(0.0, 0.0, 1.0)),
+        V::new(Vec3::new(-0.5, 0.5, 0.5), Vec3::new(1.0, 1.0, 0.0)),
+        // Back (-Z)
+        V::new(Vec3::new(-0.5, -0.5, -0.5), Vec3::new(1.0, 0.0, 1.0)),
+        V::new(Vec3::new(0.5, -0.5, -0.5), Vec3::new(0.0, 1.0, 1.0)),
+        V::new(Vec3::new(0.5, 0.5, -0.5), Vec3::new(1.0, 1.0, 1.0)),
+        V::new(Vec3::new(-0.5, 0.5, -0.5), Vec3::new(0.0, 0.0, 0.0)),
     ];
-    Mesh::new(vertices, None)
+
+    let indices = vec![
+        // Front (+Z)
+        0, 1, 2, 2, 3, 0, // Back (-Z)
+        5, 4, 7, 7, 6, 5, // Right (+X)
+        1, 5, 6, 6, 2, 1, // Left (-X)
+        4, 0, 3, 3, 7, 4, // Top (+Y)
+        3, 2, 6, 6, 7, 3, // Bottom (-Y)
+        4, 5, 1, 1, 0, 4,
+    ];
+
+    Mesh::new(vertices, Some(indices))
 }
 
 pub fn main() {
