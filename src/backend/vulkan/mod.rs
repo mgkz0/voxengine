@@ -1,31 +1,26 @@
 pub mod allocator;
 pub mod device;
-pub mod framebuffer;
 pub mod instance;
-pub mod pipeline;
-pub mod schain;
+pub mod renderer;
 pub mod shaders;
 pub mod surface;
 pub mod vertex;
 
+use crate::backend::vulkan::renderer::VulkanRenderer;
 use crate::backend::vulkan::vertex::Mesh;
 use crate::backend::{GraphicsBackend, GraphicsError};
 use std::sync::Arc;
 use vulkano::command_buffer::PrimaryAutoCommandBuffer;
 use vulkano::command_buffer::allocator::StandardCommandBufferAllocator;
 use vulkano::memory::allocator::StandardMemoryAllocator;
-use vulkano::pipeline::GraphicsPipeline;
-use vulkano::pipeline::graphics::viewport::Viewport;
-use vulkano::swapchain::{SwapchainCreateInfo, SwapchainPresentInfo};
+use vulkano::swapchain::SwapchainPresentInfo;
 use vulkano::sync::GpuFuture;
 use vulkano::sync::future::FenceSignalFuture;
 use vulkano::{Validated, VulkanError, swapchain, sync};
 use vulkano::{
     device::{Device, Queue},
-    image::Image,
     instance::Instance,
-    render_pass::{Framebuffer, RenderPass},
-    swapchain::{Surface, Swapchain},
+    swapchain::Surface,
 };
 use winit::dpi::PhysicalSize;
 use winit::event_loop::EventLoop;
@@ -39,14 +34,9 @@ pub struct VulkanBackend {
     device: Option<Arc<Device>>,
     surface: Option<Arc<Surface>>,
     queue: Option<Arc<Queue>>,
-    swapchain: Option<Arc<Swapchain>>,
-    images: Vec<Arc<Image>>,
-    render_pass: Option<Arc<RenderPass>>,
-    framebuffers: Vec<Arc<Framebuffer>>,
+    renderer: Option<VulkanRenderer>,
     mem_allocator: Option<Arc<StandardMemoryAllocator>>,
     cbuffer_allocator: Option<Arc<StandardCommandBufferAllocator>>,
-    pipeline: Option<Arc<GraphicsPipeline>>,
-    viewport: Viewport,
     command_buffers: Vec<Arc<PrimaryAutoCommandBuffer>>,
     fences: Vec<Option<Arc<FrameFence>>>,
     prev_fence_idx: usize,
@@ -55,21 +45,32 @@ pub struct VulkanBackend {
 impl GraphicsBackend for VulkanBackend {
     fn init_from_runtime(&mut self, window: &Arc<Window>) -> Result<(), GraphicsError> {
         //TODO add error handling for potential panics
-        self.init_surface(window)?;
-        self.init_device_with_queue()?;
-        self.set_swapchain(window.inner_size());
-        self.init_render_pass();
-        self.init_framebuffers();
-        self.init_allocator();
-        self.init_command_buffer_allocator();
-        self.pipeline = Some(self.get_pipeline());
-        self.fences = vec![None; self.images.len()];
+        let surface = self.create_surface(window)?;
+        self.surface = Some(surface.clone());
+        let (device, queue) = self.create_device_with_queue()?;
+        self.device = Some(device.clone());
+        self.queue = Some(queue);
+        let mem_allocator = self.create_allocator();
+        let cbuffer_allocator = self.create_command_buffer_allocator();
+        self.mem_allocator = Some(mem_allocator.clone());
+        self.cbuffer_allocator = Some(cbuffer_allocator.clone());
+        self.renderer = Some(VulkanRenderer::new(
+            window.inner_size(),
+            surface,
+            device,
+            mem_allocator,
+        ));
+        self.fences = vec![None; self.renderer.as_ref().unwrap().color_images.len()];
         Ok(())
     }
 
     fn resize(&mut self, size: PhysicalSize<u32>, meshes: &[Mesh]) {
-        self.viewport.extent = size.into();
-        self.pipeline = Some(self.get_pipeline());
+        self.renderer.as_mut().unwrap().recreate(
+            size,
+            self.surface.as_ref().unwrap().clone(),
+            self.device.as_ref().unwrap().clone(),
+            self.mem_allocator.as_ref().unwrap().clone(),
+        );
         self.command_buffers = self.get_command_buffers(meshes)
     }
 
@@ -77,19 +78,22 @@ impl GraphicsBackend for VulkanBackend {
         if self.command_buffers.is_empty() {
             self.command_buffers = self.get_command_buffers(meshes);
         }
-        let (image_idx, suboptimal, acquire_future) =
-            match swapchain::acquire_next_image(self.swapchain.as_ref().unwrap().clone(), None)
-                .map_err(Validated::unwrap)
-            {
-                Ok(r) => r,
-                Err(VulkanError::OutOfDate) => {
-                    self.set_swapchain(size);
-                    return;
-                }
-                Err(e) => panic!("failed to acquire next image: {e}"),
-            };
+        let (image_idx, suboptimal, acquire_future) = match swapchain::acquire_next_image(
+            self.renderer.as_ref().unwrap().swapchain.clone(),
+            None,
+        )
+        .map_err(Validated::unwrap)
+        {
+            Ok(r) => r,
+            Err(VulkanError::OutOfDate) => {
+                self.resize(size, meshes);
+                return;
+            }
+            Err(e) => panic!("failed to acquire next image: {e}"),
+        };
         if suboptimal {
-            self.set_swapchain(size);
+            self.resize(size, meshes);
+            return;
         }
 
         if let Some(image_fence) = &self.fences[image_idx as usize] {
@@ -119,7 +123,7 @@ impl GraphicsBackend for VulkanBackend {
             .then_swapchain_present(
                 queue.clone(),
                 SwapchainPresentInfo::swapchain_image_index(
-                    self.swapchain.as_ref().unwrap().clone(),
+                    self.renderer.as_ref().unwrap().swapchain.clone(),
                     image_idx,
                 ),
             )
@@ -129,7 +133,7 @@ impl GraphicsBackend for VulkanBackend {
         self.fences[image_idx as usize] = match future.map_err(Validated::unwrap) {
             Ok(value) => Some(Arc::new(value)),
             Err(VulkanError::OutOfDate) => {
-                self.set_swapchain(size);
+                self.resize(size, meshes);
                 return;
             }
             Err(e) => {
@@ -141,26 +145,16 @@ impl GraphicsBackend for VulkanBackend {
 }
 
 impl VulkanBackend {
-    pub fn new(event_loop: &EventLoop<()>, height: f32, width: f32) -> Result<Self, GraphicsError> {
+    pub fn new(event_loop: &EventLoop<()>) -> Result<Self, GraphicsError> {
         let instance = Self::init_instance(event_loop)?;
-        let viewport = Viewport {
-            offset: [0.0, 0.0],
-            extent: [width, height],
-            depth_range: 0.0..=1.0,
-        };
         Ok(Self {
-            instance: instance,
+            instance,
             device: None,
             surface: None,
             queue: None,
-            swapchain: None,
-            images: Vec::new(),
-            render_pass: None,
-            framebuffers: Vec::new(),
+            renderer: None,
             mem_allocator: None,
             cbuffer_allocator: None,
-            pipeline: None,
-            viewport,
             command_buffers: Vec::new(),
             fences: Vec::new(),
             prev_fence_idx: 0,

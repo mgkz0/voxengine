@@ -53,7 +53,7 @@ impl VulkanBackend {
         Ok((device, queue))
     }
 
-    pub fn init_device_with_queue(&mut self) -> Result<(), GraphicsError> {
+    pub fn create_device_with_queue(&mut self) -> Result<(Arc<Device>, Arc<Queue>), GraphicsError> {
         let device_extensions = DeviceExtensions {
             khr_swapchain: true,
             ..Default::default()
@@ -69,8 +69,6 @@ impl VulkanBackend {
             device_extensions,
             queue_family_index,
         )?;
-        self.device = Some(device);
-        self.queue = Some(queue);
-        Ok(())
+        Ok((device, queue))
     }
 }
