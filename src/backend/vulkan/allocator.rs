@@ -1,4 +1,4 @@
-use crate::backend::vulkan::{VulkanBackend};
+use crate::backend::vulkan::VulkanBackend;
 use crate::objects::mesh::Mesh;
 use std::sync::Arc;
 use vulkano::{
@@ -82,11 +82,13 @@ impl VulkanBackend {
                     builder.bind_vertex_buffers(0, vertices.clone()).unwrap();
                     if let Some(indices) = indices {
                         builder.bind_index_buffer(indices.clone()).unwrap();
-                        builder.draw_indexed(indices.len() as u32, 1, 0, 0, 0).unwrap();
+                        builder
+                            .draw_indexed(indices.len() as u32, 1, 0, 0, 0)
+                            .unwrap();
                     } else {
                         builder.draw(vertices.len() as u32, 1, 0, 0).unwrap();
                     };
-                };
+                }
 
                 builder.end_render_pass(Default::default()).unwrap();
                 command_buffers.push(builder.build().unwrap());

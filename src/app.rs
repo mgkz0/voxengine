@@ -1,9 +1,6 @@
 use std::sync::Arc;
 
-use crate::backend::{
-    GraphicsBackend,
-    vulkan::{VulkanBackend},
-};
+use crate::backend::{GraphicsBackend, vulkan::VulkanBackend};
 use crate::objects::mesh::Mesh;
 use winit::{
     application::ApplicationHandler,

@@ -1,21 +1,83 @@
-use glam::{Quat, Vec3};
+use glam::{
+    Mat4, Quat, Vec3,
+    camera::rh::{proj, view},
+};
+
+const CAMERA_ROLL: f32 = 0.0;
+
+pub enum MovementDir {
+    Forward,
+    Backward,
+    Right,
+    Left,
+    Up,
+    Down,
+}
 
 pub struct Camera {
-    pub position: Vec3,
-    pub yaw: f32,
-    pub pitch: f32,
+    pub pos: Vec3,
+    pub rot: Vec3,
     pub fov: f32,
     pub near: f32,
     pub far: f32,
+    pub speed: f32,
+    pub sensitivity: f32,
 }
 
-
 impl Camera {
-    pub fn pos(&self) -> Quat {
-        Quat::from_rotation_y(self.yaw) * Quat::from_rotation_x(self.pitch)
+    pub fn new(pos: Vec3) -> Self {
+        let rot = Vec3::new(0.0, -90.0_f32.to_radians(), CAMERA_ROLL);
+        Self {
+            pos,
+            rot,
+            fov: 70.0,
+            near: 0.1,
+            far: 1000.0,
+            speed: 5.0,
+            sensitivity: 0.1,
+        }
     }
 
-    pub fn matrix(&self) {
+    pub fn quat_rot(&self) -> Quat {
+        Quat::from_rotation_y(self.rot.y)
+            * Quat::from_rotation_x(self.rot.y)
+            * Quat::from_rotation_z(self.rot.z)
+    }
 
-    } 
+    pub fn forward(&self) -> Vec3 {
+        let (sin_y, cos_y) = self.rot.y.sin_cos();
+        let (sin_x, cos_x) = self.rot.x.sin_cos();
+        Vec3::new(cos_y * cos_x, sin_x, sin_y * cos_x).normalize()
+    }
+
+    pub fn right(&self) -> Vec3 {
+        self.forward().cross(Vec3::Y).normalize()
+    }
+
+    pub fn up(&self) -> Vec3 {
+        self.right().cross(self.forward()).normalize()
+    }
+
+    pub fn cmove(&mut self, dir: MovementDir, dt: f32) {
+        let v = self.speed * dt;
+        match dir {
+            MovementDir::Forward => self.pos += self.forward() * v,
+            MovementDir::Backward => self.pos -= self.forward() * v,
+            MovementDir::Right => self.pos += self.right() * v,
+            MovementDir::Left => self.pos -= self.right() * v,
+            MovementDir::Up => self.pos += self.up() * v,
+            MovementDir::Down => self.pos -= self.up() * v,
+        }
+    }
+
+    pub fn proj_matrix(&self, aspect_ratio: f32) -> Mat4 {
+        let mut proj =
+            proj::directx::perspective(self.fov.to_radians(), aspect_ratio, self.near, self.far);
+        proj.y_axis.y *= -1.0;
+        proj
+    }
+
+    pub fn view_matrix(&self) -> Mat4 {
+        view::look_to_mat4(self.pos, self.pos + self.forward(), self.up())
+    }
 }

@@ -1,24 +1,21 @@
 use glam::Vec3;
-use vulkano::{
-    buffer::{BufferContents},
-    pipeline::graphics::vertex_input::Vertex,
-};
+use vulkano::{buffer::BufferContents, pipeline::graphics::vertex_input::Vertex};
 
 #[derive(BufferContents, Vertex, Clone, Copy)]
 #[repr(C)]
 pub struct V {
     #[format(R32G32B32_SFLOAT)]
     pos: [f32; 3],
-    
+
     #[format(R32G32B32_SFLOAT)]
-    color: [f32; 3]
+    color: [f32; 3],
 }
 
 impl V {
     pub fn new(pos: Vec3, color: Vec3) -> Self {
         Self {
             pos: pos.to_array(),
-            color: color.to_array()
+            color: color.to_array(),
         }
     }
 }
@@ -34,5 +31,3 @@ impl Mesh {
         Self { vertices, indices }
     }
 }
-
-

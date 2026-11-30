@@ -1,14 +1,14 @@
 pub mod allocator;
 pub mod device;
 pub mod instance;
+pub mod mesh;
 pub mod renderer;
 pub mod shaders;
 pub mod surface;
-pub mod mesh;
 
 use crate::backend::vulkan::renderer::VulkanRenderer;
-use crate::objects::mesh::Mesh;
 use crate::backend::{GraphicsBackend, GraphicsError};
+use crate::objects::mesh::Mesh;
 use std::sync::Arc;
 use vulkano::command_buffer::PrimaryAutoCommandBuffer;
 use vulkano::command_buffer::allocator::StandardCommandBufferAllocator;

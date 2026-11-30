@@ -1,9 +1,6 @@
 use crate::backend::vulkan::VulkanBackend;
-use crate::objects::mesh::{V, Mesh};
-use vulkano::{
-    buffer::{BufferUsage, Subbuffer},
-
-};
+use crate::objects::mesh::{Mesh, V};
+use vulkano::buffer::{BufferUsage, Subbuffer};
 
 impl VulkanBackend {
     pub fn get_mesh_buffers(&self, mesh: Mesh) -> (Subbuffer<[V]>, Option<Subbuffer<[u32]>>) {
