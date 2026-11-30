@@ -11,11 +11,9 @@ use vulkano::{
 };
 
 impl VulkanBackend {
-    pub fn init_allocator(&mut self) {
+    pub fn create_allocator(&mut self) -> Arc<StandardMemoryAllocator> {
         let device = self.device.as_ref().expect("No device");
-        self.mem_allocator = Some(Arc::new(StandardMemoryAllocator::new_default(
-            device.clone(),
-        )));
+        Arc::new(StandardMemoryAllocator::new_default(device.clone()))
     }
 
     pub fn get_gpu_buffer<T>(&self, data: Vec<T>, usage: BufferUsage) -> Subbuffer<[T]>
@@ -35,11 +33,11 @@ impl VulkanBackend {
         Buffer::from_iter(allocator.clone(), create_info, alloc_info, data).unwrap()
     }
 
-    pub fn init_command_buffer_allocator(&mut self) {
-        self.cbuffer_allocator = Some(Arc::new(StandardCommandBufferAllocator::new(
+    pub fn create_command_buffer_allocator(&mut self) -> Arc<StandardCommandBufferAllocator> {
+        Arc::new(StandardCommandBufferAllocator::new(
             self.device.as_ref().unwrap().clone(),
             Default::default(),
-        )));
+        ))
     }
 
     pub fn get_command_buffer_builder(
@@ -58,14 +56,14 @@ impl VulkanBackend {
         let mut command_buffers: Vec<Arc<PrimaryAutoCommandBuffer>> = Vec::new();
 
         unsafe {
-            for fb in self.framebuffers.iter() {
+            for fb in self.renderer.as_ref().unwrap().framebuffers.iter() {
                 let mut builder =
                     self.get_command_buffer_builder(CommandBufferUsage::MultipleSubmit);
 
                 builder
                     .begin_render_pass(
                         RenderPassBeginInfo {
-                            clear_values: vec![Some([0.0, 0.0, 1.0, 1.0].into())],
+                            clear_values: vec![Some([0.0, 0.0, 1.0, 1.0].into()), Some(1.0.into())],
                             ..RenderPassBeginInfo::framebuffer(fb.clone())
                         },
                         SubpassBeginInfo {
@@ -74,7 +72,7 @@ impl VulkanBackend {
                         },
                     )
                     .unwrap()
-                    .bind_pipeline_graphics(self.pipeline.as_ref().unwrap().clone())
+                    .bind_pipeline_graphics(self.renderer.as_ref().unwrap().pipeline.clone())
                     .unwrap();
 
                 for mesh in meshes {

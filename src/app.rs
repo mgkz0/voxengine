@@ -58,7 +58,7 @@ impl ApplicationHandler for App {
 
 impl App {
     pub fn new_vulkan(title: String, height: u32, width: u32, event_loop: &EventLoop<()>) -> Self {
-        let backend = VulkanBackend::new(event_loop, height as f32, width as f32).unwrap();
+        let backend = VulkanBackend::new(event_loop).unwrap();
         Self {
             title,
             height,
