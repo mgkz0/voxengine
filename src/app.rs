@@ -2,8 +2,9 @@ use std::sync::Arc;
 
 use crate::backend::{
     GraphicsBackend,
-    vulkan::{VulkanBackend, vertex::Mesh},
+    vulkan::{VulkanBackend},
 };
+use crate::objects::mesh::Mesh;
 use winit::{
     application::ApplicationHandler,
     dpi::LogicalSize,

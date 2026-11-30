@@ -4,10 +4,10 @@ pub mod instance;
 pub mod renderer;
 pub mod shaders;
 pub mod surface;
-pub mod vertex;
+pub mod mesh;
 
 use crate::backend::vulkan::renderer::VulkanRenderer;
-use crate::backend::vulkan::vertex::Mesh;
+use crate::objects::mesh::Mesh;
 use crate::backend::{GraphicsBackend, GraphicsError};
 use std::sync::Arc;
 use vulkano::command_buffer::PrimaryAutoCommandBuffer;

@@ -1,4 +1,5 @@
-use crate::backend::vulkan::{VulkanBackend, vertex::Mesh};
+use crate::backend::vulkan::{VulkanBackend};
+use crate::objects::mesh::Mesh;
 use std::sync::Arc;
 use vulkano::{
     buffer::{Buffer, BufferContents, BufferCreateInfo, BufferUsage, Subbuffer},
@@ -76,13 +77,16 @@ impl VulkanBackend {
                     .unwrap();
 
                 for mesh in meshes {
-                    let (verticies, _) = self.get_mesh_buffers(mesh.clone());
-                    builder
-                        .bind_vertex_buffers(0, verticies.clone())
-                        .unwrap()
-                        .draw(verticies.len() as u32, 1, 0, 0)
-                        .unwrap();
-                }
+                    let (vertices, indices) = self.get_mesh_buffers(mesh.clone());
+
+                    builder.bind_vertex_buffers(0, vertices.clone()).unwrap();
+                    if let Some(indices) = indices {
+                        builder.bind_index_buffer(indices.clone()).unwrap();
+                        builder.draw_indexed(indices.len() as u32, 1, 0, 0, 0).unwrap();
+                    } else {
+                        builder.draw(vertices.len() as u32, 1, 0, 0).unwrap();
+                    };
+                };
 
                 builder.end_render_pass(Default::default()).unwrap();
                 command_buffers.push(builder.build().unwrap());

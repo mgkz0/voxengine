@@ -27,8 +27,8 @@ use winit::dpi::PhysicalSize;
 
 use crate::backend::vulkan::{
     shaders::{fs, vs},
-    vertex::V,
 };
+use crate::objects::mesh::V;
 
 #[derive(Clone)]
 pub struct VulkanRenderer {
