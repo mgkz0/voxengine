@@ -5,6 +5,7 @@ pub mod mesh;
 pub mod renderer;
 pub mod shaders;
 pub mod surface;
+pub mod descriptor;
 
 use crate::backend::vulkan::renderer::VulkanRenderer;
 use crate::backend::{GraphicsBackend, GraphicsError};
