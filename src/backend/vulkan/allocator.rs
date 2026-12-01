@@ -1,5 +1,5 @@
 use crate::{
-    backend::vulkan::{MAX_FRAMES_IN_FLIGHT, VulkanBackend},
+    backend::vulkan::VulkanBackend,
     objects::{Object, camera::Camera, ubo::UBO},
 };
 use std::sync::Arc;
@@ -10,7 +10,12 @@ use vulkano::{
         RenderPassBeginInfo, SubpassBeginInfo, SubpassContents,
         allocator::StandardCommandBufferAllocator,
     },
+    descriptor_set::{
+        DescriptorSet, WriteDescriptorSet, allocator::StandardDescriptorSetAllocator,
+        layout::DescriptorSetLayout,
+    },
     memory::allocator::{AllocationCreateInfo, MemoryTypeFilter, StandardMemoryAllocator},
+    pipeline::{Pipeline, PipelineBindPoint},
 };
 
 impl VulkanBackend {
@@ -36,29 +41,18 @@ impl VulkanBackend {
         Buffer::from_iter(allocator.clone(), create_info, alloc_info, data).unwrap()
     }
 
-    pub fn get_uniform_buffers(
-        &self,
-        objects: &[Object],
-        camera: &Camera,
-    ) -> Vec<Subbuffer<[UBO]>> {
+    pub fn get_uniform_buffer(&self, object: &Object, camera: &Camera) -> Subbuffer<[UBO]> {
         let extent = self.renderer.as_ref().unwrap().swapchain.image_extent();
-        let aspect_ratio = (extent[0] / extent[1]) as f32;
-        let mut uniform_buffers: Vec<Subbuffer<[UBO]>> = Vec::new();
-        for obj in objects {
-            let ubo = UBO::new(
-                obj.transform.matrix(),
-                camera.view_matrix(),
-                camera.proj_matrix(aspect_ratio),
-            );
-            for _ in 0..MAX_FRAMES_IN_FLIGHT {
-                let buffer = self.get_gpu_buffer(vec![ubo], BufferUsage::UNIFORM_BUFFER);
-                uniform_buffers.push(buffer)
-            }
-        }
-        uniform_buffers
+        let aspect_ratio = extent[0] as f32 / extent[1] as f32;
+        let ubo = UBO::new(
+            object.transform.matrix(),
+            camera.view_matrix(),
+            camera.proj_matrix(aspect_ratio),
+        );
+        self.get_gpu_buffer(vec![ubo], BufferUsage::UNIFORM_BUFFER)
     }
 
-    pub fn create_command_buffer_allocator(&mut self) -> Arc<StandardCommandBufferAllocator> {
+    pub fn create_command_buffer_allocator(&self) -> Arc<StandardCommandBufferAllocator> {
         Arc::new(StandardCommandBufferAllocator::new(
             self.device.as_ref().unwrap().clone(),
             Default::default(),
@@ -77,21 +71,47 @@ impl VulkanBackend {
         .unwrap()
     }
 
-    pub fn get_command_buffers(
+    pub fn create_descriptor_set_allocator(&self) -> Arc<StandardDescriptorSetAllocator> {
+        Arc::new(StandardDescriptorSetAllocator::new(
+            self.device.as_ref().unwrap().clone(),
+            Default::default(),
+        ))
+    }
+
+    pub fn get_descriptor_set(
+        &self,
+        layout: Arc<DescriptorSetLayout>,
+        buffer: Subbuffer<[UBO]>,
+    ) -> Arc<DescriptorSet> {
+        DescriptorSet::new(
+            self.descr_set_allocator.as_ref().unwrap().clone(),
+            layout,
+            [WriteDescriptorSet::buffer(0, buffer)],
+            [],
+        )
+        .unwrap()
+    }
+
+    pub fn get_objects_buffers(
         &mut self,
         objects: &[Object],
-    ) -> Vec<Arc<PrimaryAutoCommandBuffer>> {
+        camera: &Camera,
+    ) -> (Vec<Arc<PrimaryAutoCommandBuffer>>, Vec<Subbuffer<[UBO]>>) {
         let mut command_buffers: Vec<Arc<PrimaryAutoCommandBuffer>> = Vec::new();
+        let mut uniform_buffers: Vec<Subbuffer<[UBO]>> = Vec::new();
+        let renderer = self.renderer.as_ref().unwrap();
+        let pipeline_layout = renderer.pipeline.layout();
+        let set_layout = pipeline_layout.set_layouts()[0].clone();
 
         unsafe {
-            for fb in self.renderer.as_ref().unwrap().framebuffers.iter() {
+            for fb in renderer.framebuffers.iter() {
                 let mut builder =
                     self.get_command_buffer_builder(CommandBufferUsage::MultipleSubmit);
 
                 builder
                     .begin_render_pass(
                         RenderPassBeginInfo {
-                            clear_values: vec![Some([0.0, 0.0, 1.0, 1.0].into()), Some(1.0.into())],
+                            clear_values: vec![Some([0.0, 0.0, 0.0, 0.0].into()), Some(1.0.into())],
                             ..RenderPassBeginInfo::framebuffer(fb.clone())
                         },
                         SubpassBeginInfo {
@@ -100,13 +120,25 @@ impl VulkanBackend {
                         },
                     )
                     .unwrap()
-                    .bind_pipeline_graphics(self.renderer.as_ref().unwrap().pipeline.clone())
+                    .bind_pipeline_graphics(renderer.pipeline.clone())
                     .unwrap();
 
                 for object in objects {
                     let (vertices, indices) = self.get_mesh_buffers(object.mesh.clone());
+                    let uniform_buffer = self.get_uniform_buffer(object, camera);
+                    let descriptor_set =
+                        self.get_descriptor_set(set_layout.clone(), uniform_buffer.clone());
+                    uniform_buffers.push(uniform_buffer);
 
                     builder.bind_vertex_buffers(0, vertices.clone()).unwrap();
+                    builder
+                        .bind_descriptor_sets(
+                            PipelineBindPoint::Graphics,
+                            pipeline_layout.clone(),
+                            0,
+                            descriptor_set,
+                        )
+                        .unwrap();
                     if let Some(indices) = indices {
                         builder.bind_index_buffer(indices.clone()).unwrap();
                         builder
@@ -121,6 +153,12 @@ impl VulkanBackend {
                 command_buffers.push(builder.build().unwrap());
             }
         }
-        command_buffers
+        (command_buffers, uniform_buffers)
+    }
+
+    pub fn set_buffers(&mut self, objects: &[Object], camera: &Camera) {
+        let (c_buffers, u_buffers) = self.get_objects_buffers(objects, camera);
+        self.command_buffers = c_buffers;
+        self.uniform_buffers = u_buffers;
     }
 }

@@ -16,6 +16,7 @@ use std::sync::Arc;
 use vulkano::buffer::Subbuffer;
 use vulkano::command_buffer::PrimaryAutoCommandBuffer;
 use vulkano::command_buffer::allocator::StandardCommandBufferAllocator;
+use vulkano::descriptor_set::allocator::StandardDescriptorSetAllocator;
 use vulkano::memory::allocator::StandardMemoryAllocator;
 use vulkano::swapchain::SwapchainPresentInfo;
 use vulkano::sync::GpuFuture;
@@ -29,8 +30,6 @@ use vulkano::{
 use winit::dpi::PhysicalSize;
 use winit::event_loop::EventLoop;
 use winit::window::Window;
-
-pub const MAX_FRAMES_IN_FLIGHT: u32 = 2;
 
 type FrameFence = FenceSignalFuture<Box<dyn GpuFuture>>;
 
@@ -46,6 +45,7 @@ pub struct VulkanBackend {
     command_buffers: Vec<Arc<PrimaryAutoCommandBuffer>>,
     fences: Vec<Option<Arc<FrameFence>>>,
     prev_fence_idx: usize,
+    descr_set_allocator: Option<Arc<StandardDescriptorSetAllocator>>,
     uniform_buffers: Vec<Subbuffer<[UBO]>>,
 }
 
@@ -66,6 +66,8 @@ impl GraphicsBackend for VulkanBackend {
         let cbuffer_allocator = self.create_command_buffer_allocator();
         self.mem_allocator = Some(mem_allocator.clone());
         self.cbuffer_allocator = Some(cbuffer_allocator.clone());
+        self.descr_set_allocator = Some(self.create_descriptor_set_allocator());
+
         self.renderer = Some(VulkanRenderer::new(
             window.inner_size(),
             surface,
@@ -73,8 +75,7 @@ impl GraphicsBackend for VulkanBackend {
             mem_allocator,
         ));
         self.fences = vec![None; self.renderer.as_ref().unwrap().color_images.len()];
-        self.command_buffers = self.get_command_buffers(objects);
-        self.uniform_buffers = self.get_uniform_buffers(objects, camera);
+        self.set_buffers(objects, camera);
         Ok(())
     }
 
@@ -85,14 +86,10 @@ impl GraphicsBackend for VulkanBackend {
             self.device.as_ref().unwrap().clone(),
             self.mem_allocator.as_ref().unwrap().clone(),
         );
-        self.command_buffers = self.get_command_buffers(objects);
-        self.uniform_buffers = self.get_uniform_buffers(objects, camera);
+        self.set_buffers(objects, camera);
     }
 
     fn draw(&mut self, objects: &[Object], camera: &Camera, size: PhysicalSize<u32>) {
-        if self.command_buffers.is_empty() {
-            self.command_buffers = self.get_command_buffers(objects);
-        }
         let (image_idx, suboptimal, acquire_future) = match swapchain::acquire_next_image(
             self.renderer.as_ref().unwrap().swapchain.clone(),
             None,
@@ -170,6 +167,7 @@ impl VulkanBackend {
             renderer: None,
             mem_allocator: None,
             cbuffer_allocator: None,
+            descr_set_allocator: None,
             command_buffers: Vec::new(),
             fences: Vec::new(),
             prev_fence_idx: 0,

@@ -72,7 +72,7 @@ impl App {
             window: None,
             backend: Box::new(backend),
             objects: Vec::new(),
-            camera: Camera::new(Vec3::new(0.0, 1.0, 0.0)),
+            camera: Camera::new(Vec3::new(0.0, 0.0, -1.0)),
         }
     }
 }

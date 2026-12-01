@@ -2,7 +2,7 @@ use std::sync::Arc;
 use thiserror::Error;
 use winit::{dpi::PhysicalSize, window::Window};
 
-use crate::objects::{self, Object, camera::Camera, mesh::Mesh};
+use crate::objects::{Object, camera::Camera};
 
 pub mod vulkan;
 
