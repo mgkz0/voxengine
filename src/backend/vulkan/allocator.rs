@@ -1,5 +1,7 @@
-use crate::backend::vulkan::VulkanBackend;
-use crate::objects::mesh::Mesh;
+use crate::{
+    backend::vulkan::{MAX_FRAMES_IN_FLIGHT, VulkanBackend},
+    objects::{Object, camera::Camera, ubo::UBO},
+};
 use std::sync::Arc;
 use vulkano::{
     buffer::{Buffer, BufferContents, BufferCreateInfo, BufferUsage, Subbuffer},
@@ -34,6 +36,28 @@ impl VulkanBackend {
         Buffer::from_iter(allocator.clone(), create_info, alloc_info, data).unwrap()
     }
 
+    pub fn get_uniform_buffers(
+        &self,
+        objects: &[Object],
+        camera: &Camera,
+    ) -> Vec<Subbuffer<[UBO]>> {
+        let extent = self.renderer.as_ref().unwrap().swapchain.image_extent();
+        let aspect_ratio = (extent[0] / extent[1]) as f32;
+        let mut uniform_buffers: Vec<Subbuffer<[UBO]>> = Vec::new();
+        for obj in objects {
+            let ubo = UBO::new(
+                obj.transform.matrix(),
+                camera.view_matrix(),
+                camera.proj_matrix(aspect_ratio),
+            );
+            for _ in 0..MAX_FRAMES_IN_FLIGHT {
+                let buffer = self.get_gpu_buffer(vec![ubo], BufferUsage::UNIFORM_BUFFER);
+                uniform_buffers.push(buffer)
+            }
+        }
+        uniform_buffers
+    }
+
     pub fn create_command_buffer_allocator(&mut self) -> Arc<StandardCommandBufferAllocator> {
         Arc::new(StandardCommandBufferAllocator::new(
             self.device.as_ref().unwrap().clone(),
@@ -53,7 +77,10 @@ impl VulkanBackend {
         .unwrap()
     }
 
-    pub fn get_command_buffers(&mut self, meshes: &[Mesh]) -> Vec<Arc<PrimaryAutoCommandBuffer>> {
+    pub fn get_command_buffers(
+        &mut self,
+        objects: &[Object],
+    ) -> Vec<Arc<PrimaryAutoCommandBuffer>> {
         let mut command_buffers: Vec<Arc<PrimaryAutoCommandBuffer>> = Vec::new();
 
         unsafe {
@@ -76,8 +103,8 @@ impl VulkanBackend {
                     .bind_pipeline_graphics(self.renderer.as_ref().unwrap().pipeline.clone())
                     .unwrap();
 
-                for mesh in meshes {
-                    let (vertices, indices) = self.get_mesh_buffers(mesh.clone());
+                for object in objects {
+                    let (vertices, indices) = self.get_mesh_buffers(object.mesh.clone());
 
                     builder.bind_vertex_buffers(0, vertices.clone()).unwrap();
                     if let Some(indices) = indices {

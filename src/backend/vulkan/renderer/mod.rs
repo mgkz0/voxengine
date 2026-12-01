@@ -1,7 +1,5 @@
 use std::sync::Arc;
 
-use vulkano::descriptor_set::DescriptorSet;
-use vulkano::descriptor_set::layout::DescriptorSetLayout;
 use vulkano::image::ImageLayout;
 use vulkano::pipeline::graphics::depth_stencil::{CompareOp, DepthState, DepthStencilState};
 use vulkano::pipeline::graphics::vertex_input::{Vertex, VertexDefinition};
