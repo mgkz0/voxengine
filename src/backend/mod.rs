@@ -2,7 +2,7 @@ use std::sync::Arc;
 use thiserror::Error;
 use winit::{dpi::PhysicalSize, window::Window};
 
-use crate::objects::mesh::Mesh;
+use crate::objects::{Object, camera::Camera};
 
 pub mod vulkan;
 
@@ -27,9 +27,14 @@ pub enum GraphicsError {
 }
 
 pub trait GraphicsBackend {
-    fn init_from_runtime(&mut self, window: &Arc<Window>) -> Result<(), GraphicsError>;
+    fn init_from_runtime(
+        &mut self,
+        window: &Arc<Window>,
+        objects: &[Object],
+        camera: &Camera,
+    ) -> Result<(), GraphicsError>;
 
-    fn resize(&mut self, size: PhysicalSize<u32>, meshes: &[Mesh]);
+    fn resize(&mut self, size: PhysicalSize<u32>, objects: &[Object], camera: &Camera);
 
-    fn draw(&mut self, meshes: &[Mesh], size: PhysicalSize<u32>);
+    fn draw(&mut self, objects: &[Object], camera: &Camera, size: PhysicalSize<u32>);
 }

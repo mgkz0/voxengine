@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
 use crate::backend::{GraphicsBackend, vulkan::VulkanBackend};
-use crate::objects::mesh::Mesh;
+use crate::objects::Object;
+use crate::objects::camera::Camera;
+use glam::Vec3;
 use winit::{
     application::ApplicationHandler,
     dpi::LogicalSize,
@@ -16,7 +18,8 @@ pub struct App {
     pub width: u32,
     pub window: Option<Arc<Window>>,
     pub backend: Box<dyn GraphicsBackend>,
-    pub objects: Vec<Mesh>,
+    pub objects: Vec<Object>,
+    pub camera: Camera,
 }
 
 impl ApplicationHandler for App {
@@ -30,7 +33,9 @@ impl ApplicationHandler for App {
                 )
                 .unwrap(),
         );
-        self.backend.init_from_runtime(&window).unwrap();
+        self.backend
+            .init_from_runtime(&window, &self.objects, &self.camera)
+            .unwrap();
         self.window = Some(window);
     }
 
@@ -43,11 +48,14 @@ impl ApplicationHandler for App {
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::RedrawRequested => {
-                self.backend
-                    .draw(&self.objects, self.window.as_ref().unwrap().inner_size());
+                self.backend.draw(
+                    &self.objects,
+                    &self.camera,
+                    self.window.as_ref().unwrap().inner_size(),
+                );
             }
             WindowEvent::Resized(size) => {
-                self.backend.resize(size, &self.objects);
+                self.backend.resize(size, &self.objects, &self.camera);
             }
             _ => return,
         }
@@ -64,6 +72,7 @@ impl App {
             window: None,
             backend: Box::new(backend),
             objects: Vec::new(),
+            camera: Camera::new(Vec3::new(0.0, 0.0, -1.0)),
         }
     }
 }

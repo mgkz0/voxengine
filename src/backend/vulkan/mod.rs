@@ -1,4 +1,5 @@
 pub mod allocator;
+pub mod descriptor;
 pub mod device;
 pub mod instance;
 pub mod mesh;
@@ -8,10 +9,14 @@ pub mod surface;
 
 use crate::backend::vulkan::renderer::VulkanRenderer;
 use crate::backend::{GraphicsBackend, GraphicsError};
-use crate::objects::mesh::Mesh;
+use crate::objects::Object;
+use crate::objects::camera::Camera;
+use crate::objects::ubo::UBO;
 use std::sync::Arc;
+use vulkano::buffer::Subbuffer;
 use vulkano::command_buffer::PrimaryAutoCommandBuffer;
 use vulkano::command_buffer::allocator::StandardCommandBufferAllocator;
+use vulkano::descriptor_set::allocator::StandardDescriptorSetAllocator;
 use vulkano::memory::allocator::StandardMemoryAllocator;
 use vulkano::swapchain::SwapchainPresentInfo;
 use vulkano::sync::GpuFuture;
@@ -40,10 +45,17 @@ pub struct VulkanBackend {
     command_buffers: Vec<Arc<PrimaryAutoCommandBuffer>>,
     fences: Vec<Option<Arc<FrameFence>>>,
     prev_fence_idx: usize,
+    descr_set_allocator: Option<Arc<StandardDescriptorSetAllocator>>,
+    uniform_buffers: Vec<Subbuffer<[UBO]>>,
 }
 
 impl GraphicsBackend for VulkanBackend {
-    fn init_from_runtime(&mut self, window: &Arc<Window>) -> Result<(), GraphicsError> {
+    fn init_from_runtime(
+        &mut self,
+        window: &Arc<Window>,
+        objects: &[Object],
+        camera: &Camera,
+    ) -> Result<(), GraphicsError> {
         //TODO add error handling for potential panics
         let surface = self.create_surface(window)?;
         self.surface = Some(surface.clone());
@@ -54,6 +66,8 @@ impl GraphicsBackend for VulkanBackend {
         let cbuffer_allocator = self.create_command_buffer_allocator();
         self.mem_allocator = Some(mem_allocator.clone());
         self.cbuffer_allocator = Some(cbuffer_allocator.clone());
+        self.descr_set_allocator = Some(self.create_descriptor_set_allocator());
+
         self.renderer = Some(VulkanRenderer::new(
             window.inner_size(),
             surface,
@@ -61,23 +75,21 @@ impl GraphicsBackend for VulkanBackend {
             mem_allocator,
         ));
         self.fences = vec![None; self.renderer.as_ref().unwrap().color_images.len()];
+        self.set_buffers(objects, camera);
         Ok(())
     }
 
-    fn resize(&mut self, size: PhysicalSize<u32>, meshes: &[Mesh]) {
+    fn resize(&mut self, size: PhysicalSize<u32>, objects: &[Object], camera: &Camera) {
         self.renderer.as_mut().unwrap().recreate(
             size,
             self.surface.as_ref().unwrap().clone(),
             self.device.as_ref().unwrap().clone(),
             self.mem_allocator.as_ref().unwrap().clone(),
         );
-        self.command_buffers = self.get_command_buffers(meshes)
+        self.set_buffers(objects, camera);
     }
 
-    fn draw(&mut self, meshes: &[Mesh], size: PhysicalSize<u32>) {
-        if self.command_buffers.is_empty() {
-            self.command_buffers = self.get_command_buffers(meshes);
-        }
+    fn draw(&mut self, objects: &[Object], camera: &Camera, size: PhysicalSize<u32>) {
         let (image_idx, suboptimal, acquire_future) = match swapchain::acquire_next_image(
             self.renderer.as_ref().unwrap().swapchain.clone(),
             None,
@@ -86,13 +98,13 @@ impl GraphicsBackend for VulkanBackend {
         {
             Ok(r) => r,
             Err(VulkanError::OutOfDate) => {
-                self.resize(size, meshes);
+                self.resize(size, objects, camera);
                 return;
             }
             Err(e) => panic!("failed to acquire next image: {e}"),
         };
         if suboptimal {
-            self.resize(size, meshes);
+            self.resize(size, objects, camera);
             return;
         }
 
@@ -133,7 +145,7 @@ impl GraphicsBackend for VulkanBackend {
         self.fences[image_idx as usize] = match future.map_err(Validated::unwrap) {
             Ok(value) => Some(Arc::new(value)),
             Err(VulkanError::OutOfDate) => {
-                self.resize(size, meshes);
+                self.resize(size, objects, camera);
                 return;
             }
             Err(e) => {
@@ -155,9 +167,11 @@ impl VulkanBackend {
             renderer: None,
             mem_allocator: None,
             cbuffer_allocator: None,
+            descr_set_allocator: None,
             command_buffers: Vec::new(),
             fences: Vec::new(),
             prev_fence_idx: 0,
+            uniform_buffers: Vec::new(),
         })
     }
 }
