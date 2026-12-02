@@ -47,9 +47,11 @@ pub fn main() {
     let cube1 = build_cube(Vec3::new(0.0, 0.0, -3.0));
     let cube2 = build_cube(Vec3::new(2.0, 0.0, -3.0));
     let cube3 = build_cube(Vec3::new(-2.0, 0.0, -3.0));
+    let cube4 = build_cube(Vec3::new(10.0, 0.0, -3.0));
     app.objects.push(cube1);
     app.objects.push(cube2);
     app.objects.push(cube3);
+    app.objects.push(cube4);
 
     event_loop.run_app(&mut app).unwrap();
 }
