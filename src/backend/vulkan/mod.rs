@@ -111,6 +111,7 @@ impl GraphicsBackend for VulkanBackend {
         if let Some(image_fence) = &self.fences[image_idx as usize] {
             image_fence.wait(None).unwrap();
         }
+        self.update_uniform_buffers(objects, camera, image_idx as usize);
 
         let previous_future = match self.fences[self.prev_fence_idx].clone() {
             // Create a NowFuture

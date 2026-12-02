@@ -25,7 +25,7 @@ pub struct Camera {
 }
 
 impl Camera {
-    pub fn new(pos: Vec3) -> Self {
+    pub fn new(pos: Vec3, speed: f32) -> Self {
         let rot = Vec3::new(0.0, -90.0_f32.to_radians(), CAMERA_ROLL);
         Self {
             pos,
@@ -33,7 +33,7 @@ impl Camera {
             fov: 70.0,
             near: 0.1,
             far: 1000.0,
-            speed: 5.0,
+            speed,
             sensitivity: 0.1,
         }
     }

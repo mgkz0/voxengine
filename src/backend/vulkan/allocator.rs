@@ -161,4 +161,29 @@ impl VulkanBackend {
         self.command_buffers = c_buffers;
         self.uniform_buffers = u_buffers;
     }
+
+    pub fn update_uniform_buffers(
+    &self,
+    objects: &[Object],
+    camera: &Camera,
+    image_idx: usize,
+) {
+    let extent = self.renderer.as_ref().unwrap().swapchain.image_extent();
+    let aspect_ratio = extent[0] as f32 / extent[1] as f32;
+    
+
+        for (object_idx, object) in objects.iter().enumerate() {
+            let buffer_idx = image_idx * objects.len() + object_idx;
+
+            let ubo = UBO::new(
+                object.transform.matrix(),
+                camera.view_matrix(),
+                camera.proj_matrix(aspect_ratio),
+            );
+
+            let mut buffer = self.uniform_buffers[buffer_idx].write().unwrap();
+            buffer[0] = ubo;
+    }
+
+}
 }
