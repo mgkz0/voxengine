@@ -21,7 +21,7 @@ pub struct Camera {
     pub near: f32,
     pub far: f32,
     pub speed: f32,
-    pub sensitivity: f32,
+    pub sens: f32,
 }
 
 impl Camera {
@@ -30,17 +30,17 @@ impl Camera {
         Self {
             pos,
             rot,
-            fov: 70.0,
+            fov: 70.0_f32.to_radians(),
             near: 0.1,
             far: 1000.0,
             speed,
-            sensitivity: 0.1,
+            sens: 0.004,
         }
     }
 
     pub fn quat_rot(&self) -> Quat {
         Quat::from_rotation_y(self.rot.y)
-            * Quat::from_rotation_x(self.rot.y)
+            * Quat::from_rotation_x(self.rot.x)
             * Quat::from_rotation_z(self.rot.z)
     }
 
@@ -65,19 +65,27 @@ impl Camera {
             MovementDir::Backward => self.pos -= self.forward() * v,
             MovementDir::Right => self.pos += self.right() * v,
             MovementDir::Left => self.pos -= self.right() * v,
-            MovementDir::Up => self.pos += self.up() * v,
-            MovementDir::Down => self.pos -= self.up() * v,
+            MovementDir::Up => self.pos -= Vec3::Y * v,
+            MovementDir::Down => self.pos += Vec3::Y * v,
         }
     }
 
     pub fn proj_matrix(&self, aspect_ratio: f32) -> Mat4 {
         let mut proj =
-            proj::directx::perspective(self.fov.to_radians(), aspect_ratio, self.near, self.far);
+            proj::vulkan::perspective(self.fov, aspect_ratio, self.near, self.far);
         proj.y_axis.y *= -1.0;
         proj
     }
 
     pub fn view_matrix(&self) -> Mat4 {
-        view::look_to_mat4(self.pos, self.pos + self.forward(), self.up())
+        view::look_at_mat4(self.pos, self.pos + self.forward(), self.up())
     }
+
+    pub fn rotate(&mut self, dx: f32, dy: f32) {
+        self.rot.y += dx * self.sens;
+        self.rot.x += dy * self.sens;
+        let limit = 89.0_f32.to_radians();
+        self.rot.x = self.rot.x.clamp(-limit, limit);
+    }
+
 }

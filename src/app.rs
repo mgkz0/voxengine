@@ -27,7 +27,8 @@ pub struct App {
     pub objects: Vec<Object>,
     pub camera: Camera,
     pub last_frame: Instant,
-    pub pressed_keys: HashSet<KeyCode>
+    pub pressed_keys: HashSet<KeyCode>,
+    pub last_mouse_position: Option<(f32, f32)>,
 }
 
 impl ApplicationHandler for App {
@@ -77,6 +78,19 @@ impl ApplicationHandler for App {
                 let PhysicalKey::Code(key) = event.physical_key else { return };
                 self.keyboard_input(key, event.state);
             },
+           WindowEvent::CursorMoved { position, .. } => {
+            if let Some((last_x, last_y)) = self.last_mouse_position {
+                let dx = position.x as f32 - last_x;
+                let dy = position.y as f32 - last_y;
+                self.camera.rotate(dx, dy);
+
+                if let Some(window) = &self.window {
+                    window.request_redraw();
+                }
+            }
+
+            self.last_mouse_position = Some((position.x as f32, position.y as f32));
+            },
             _ => return,
         };
     }
@@ -101,6 +115,7 @@ impl App {
             camera: Camera::new(Vec3::new(0.0, 0.0, -1.0), 1.0),
             last_frame: Instant::now(),
             pressed_keys: HashSet::new(),
+            last_mouse_position: None,
         }
     }
 
@@ -108,8 +123,14 @@ impl App {
     pub fn keyboard_input(&mut self, key: KeyCode, state: ElementState) {
         if state == ElementState::Pressed {
             self.pressed_keys.insert(key);
+            if key == KeyCode::ControlLeft {
+                self.camera.speed *= 3.0;
+            }
         } else {
             self.pressed_keys.remove(&key);
+            if key == KeyCode::ControlLeft {
+                self.camera.speed /= 3.0;
+            }
         }; 
     }
 
