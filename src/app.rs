@@ -6,10 +6,10 @@ use crate::backend::{GraphicsBackend, vulkan::VulkanBackend};
 use crate::objects::Object;
 use crate::objects::camera::{Camera, MovementDir};
 use glam::Vec3;
-use winit::event::ElementState;
-use winit::keyboard::KeyCode::{self, KeyQ};
+use winit::event::{DeviceEvent, DeviceId, ElementState, MouseButton};
+use winit::keyboard::KeyCode;
 use winit::keyboard::PhysicalKey;
-use winit::platform::modifier_supplement::KeyEventExtModifierSupplement;
+use winit::window::{CursorGrabMode, Fullscreen};
 use winit::{
     application::ApplicationHandler,
     dpi::LogicalSize,
@@ -29,6 +29,8 @@ pub struct App {
     pub last_frame: Instant,
     pub pressed_keys: HashSet<KeyCode>,
     pub last_mouse_position: Option<(f32, f32)>,
+    pub is_fullscreen: bool,
+    pub is_mouse_captured: bool,
 }
 
 impl ApplicationHandler for App {
@@ -74,23 +76,15 @@ impl ApplicationHandler for App {
                 self.backend.resize(size, &self.objects, &self.camera);
             },
             WindowEvent::KeyboardInput { event, .. } => {
-                  println!("KEY EVENT: {:?}", Instant::now());
                 let PhysicalKey::Code(key) = event.physical_key else { return };
                 self.keyboard_input(key, event.state);
             },
            WindowEvent::CursorMoved { position, .. } => {
-            if let Some((last_x, last_y)) = self.last_mouse_position {
-                let dx = position.x as f32 - last_x;
-                let dy = position.y as f32 - last_y;
-                self.camera.rotate(dx, dy);
-
-                if let Some(window) = &self.window {
-                    window.request_redraw();
-                }
-            }
-
-            self.last_mouse_position = Some((position.x as f32, position.y as f32));
-            },
+               self.move_cursor(position.x as f32, position.y as f32);
+           },
+           WindowEvent::MouseInput { button, .. } => {
+               self.mouse_input(button);
+           }
             _ => return,
         };
     }
@@ -100,6 +94,24 @@ impl ApplicationHandler for App {
             window.request_redraw();
         }
     }
+
+    fn device_event(
+    &mut self,
+    _event_loop: &ActiveEventLoop,
+    _device_id: DeviceId,
+    event: DeviceEvent,
+) {
+    if !self.is_mouse_captured {
+        return;
+    }
+
+    match event {
+        DeviceEvent::MouseMotion { delta } => {
+            self.camera.rotate(delta.0 as f32, delta.1 as f32);
+        },
+        _ => return,
+    }
+}
 }
 
 impl App {
@@ -116,19 +128,38 @@ impl App {
             last_frame: Instant::now(),
             pressed_keys: HashSet::new(),
             last_mouse_position: None,
+            is_fullscreen: false,
+            is_mouse_captured: false,
         }
     }
-
+    
+    fn handle_fullscreen(&mut self) {
+        let Some(window) = &self.window else { return };
+        if self.is_fullscreen {
+            self.is_fullscreen = false;
+            window.set_fullscreen(None);
+        } else {
+            self.is_fullscreen = true;
+            window.set_fullscreen(Some(Fullscreen::Borderless(None)));
+        }
+    }
 
     pub fn keyboard_input(&mut self, key: KeyCode, state: ElementState) {
         if state == ElementState::Pressed {
             self.pressed_keys.insert(key);
-            if key == KeyCode::ControlLeft {
-                self.camera.speed *= 3.0;
+            match key { 
+                KeyCode::ShiftLeft => self.camera.speed *= 3.0,
+                KeyCode::F11 => self.handle_fullscreen(),
+                KeyCode::Escape => {
+                    if self.is_mouse_captured {
+                        self.set_cursor_grab(false);
+                    }
+                }
+                _ => return,
             }
         } else {
             self.pressed_keys.remove(&key);
-            if key == KeyCode::ControlLeft {
+            if key == KeyCode::ShiftLeft {
                 self.camera.speed /= 3.0;
             }
         }; 
@@ -155,8 +186,43 @@ impl App {
         self.camera.cmove(MovementDir::Up, dt);
     }
 
-    if self.pressed_keys.contains(&KeyCode::ShiftLeft) {
+    if self.pressed_keys.contains(&KeyCode::ControlLeft) {
         self.camera.cmove(MovementDir::Down, dt);
     }
-}
+
+    }
+
+    fn move_cursor(&mut self, x: f32, y: f32) {
+        if let Some((last_x, last_y)) = self.last_mouse_position {
+            let dx = x - last_x;
+            let dy = y - last_y;
+            self.camera.rotate(dx, dy);
+
+            if let Some(window) = &self.window {
+                window.request_redraw();
+            }
+        }
+    }
+
+    fn mouse_input(&mut self, button: MouseButton) {
+        if button == MouseButton::Left {
+            if !self.is_mouse_captured {
+                self.set_cursor_grab(true); 
+            }
+        }
+    }
+
+    fn set_cursor_grab(&mut self, capture: bool) {
+        let Some(window) = &self.window else { return };
+        
+        if capture {
+            if window.set_cursor_grab(CursorGrabMode::Locked).is_err() { return };
+            window.set_cursor_visible(false);
+            self.is_mouse_captured = true;
+        } else {
+            if window.set_cursor_grab(CursorGrabMode::None).is_err() {return };
+            window.set_cursor_visible(true);
+            self.is_mouse_captured = false;
+        }
+    }
 }
