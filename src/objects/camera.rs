@@ -1,5 +1,5 @@
 use glam::{
-    Mat4, Quat, Vec3,
+    Mat4, Vec3,
     camera::rh::{proj, view},
 };
 
@@ -38,12 +38,6 @@ impl Camera {
         }
     }
 
-    pub fn quat_rot(&self) -> Quat {
-        Quat::from_rotation_y(self.rot.y)
-            * Quat::from_rotation_x(self.rot.x)
-            * Quat::from_rotation_z(self.rot.z)
-    }
-
     pub fn forward(&self) -> Vec3 {
         let (sin_y, cos_y) = self.rot.y.sin_cos();
         let (sin_x, cos_x) = self.rot.x.sin_cos();
@@ -70,14 +64,13 @@ impl Camera {
         }
     }
 
-    pub fn proj_matrix(&self, aspect_ratio: f32) -> Mat4 {
-        let mut proj =
-            proj::vulkan::perspective(self.fov, aspect_ratio, self.near, self.far);
+    pub fn proj_mat(&self, aspect_ratio: f32) -> Mat4 {
+        let mut proj = proj::vulkan::perspective(self.fov, aspect_ratio, self.near, self.far);
         proj.y_axis.y *= -1.0;
         proj
     }
 
-    pub fn view_matrix(&self) -> Mat4 {
+    pub fn view_mat(&self) -> Mat4 {
         view::look_at_mat4(self.pos, self.pos + self.forward(), self.up())
     }
 
@@ -87,5 +80,4 @@ impl Camera {
         let limit = 89.0_f32.to_radians();
         self.rot.x = self.rot.x.clamp(-limit, limit);
     }
-
 }

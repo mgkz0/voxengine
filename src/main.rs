@@ -6,7 +6,6 @@ use crate::app::App;
 use crate::objects::{
     Object,
     mesh::{Mesh, V},
-    transform::Transform,
 };
 use glam::Vec3;
 use winit::event_loop::EventLoop;
@@ -36,9 +35,8 @@ pub fn build_cube(pos: Vec3) -> Object {
     ];
 
     let mesh = Mesh::new(vertices, Some(indices));
-    let transform = Transform::new(pos);
 
-    Object::new(mesh, transform)
+    Object::new(mesh, pos, Vec3::ONE, Vec3::ONE, None)
 }
 
 pub fn main() {
