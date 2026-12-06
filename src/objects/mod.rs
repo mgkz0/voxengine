@@ -6,6 +6,8 @@ pub mod camera;
 pub mod collision;
 pub mod mesh;
 pub mod ubo;
+pub mod player;
+pub mod block;
 
 // Game Object
 pub struct GO {
