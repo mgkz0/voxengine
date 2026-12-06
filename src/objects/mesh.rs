@@ -18,16 +18,41 @@ impl V {
             color: color.to_array(),
         }
     }
+
+    pub fn pos(&self) -> Vec3 {
+        Vec3::from_array(self.pos)
+    }
+
+    pub fn color(&self) -> Vec3 {
+        Vec3::from_array(self.color)
+    }
 }
 
 #[derive(Clone)]
 pub struct Mesh {
     pub vertices: Vec<V>,
     pub indices: Option<Vec<u32>>,
+    pub max: Vec3,
+    pub min: Vec3,
 }
 
 impl Mesh {
     pub fn new(vertices: Vec<V>, indices: Option<Vec<u32>>) -> Self {
-        Self { vertices, indices }
+        let mut min = Vec3::splat(f32::INFINITY);
+        let mut max = Vec3::splat(f32::NEG_INFINITY);
+
+        for v in &vertices {
+            let pos = v.pos();
+
+            min = min.min(pos);
+            max = max.max(pos);
+        }
+
+        Self {
+            vertices,
+            indices,
+            max,
+            min,
+        }
     }
 }

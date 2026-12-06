@@ -35,9 +35,7 @@ pub struct App {
 
 impl ApplicationHandler for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        event_loop.set_control_flow(
-            winit::event_loop::ControlFlow::Poll
-        );
+        event_loop.set_control_flow(winit::event_loop::ControlFlow::Poll);
         let window = Arc::new(
             event_loop
                 .create_window(
@@ -69,22 +67,24 @@ impl ApplicationHandler for App {
                 self.backend.draw(
                     &self.objects,
                     &self.camera,
-                    self.window.as_ref().unwrap().inner_size()
+                    self.window.as_ref().unwrap().inner_size(),
                 );
             }
             WindowEvent::Resized(size) => {
                 self.backend.resize(size, &self.objects, &self.camera);
-            },
+            }
             WindowEvent::KeyboardInput { event, .. } => {
-                let PhysicalKey::Code(key) = event.physical_key else { return };
+                let PhysicalKey::Code(key) = event.physical_key else {
+                    return;
+                };
                 self.keyboard_input(key, event.state);
-            },
-           WindowEvent::CursorMoved { position, .. } => {
-               self.move_cursor(position.x as f32, position.y as f32);
-           },
-           WindowEvent::MouseInput { button, .. } => {
-               self.mouse_input(button);
-           }
+            }
+            WindowEvent::CursorMoved { position, .. } => {
+                self.move_cursor(position.x as f32, position.y as f32);
+            }
+            WindowEvent::MouseInput { button, .. } => {
+                self.mouse_input(button);
+            }
             _ => return,
         };
     }
@@ -96,22 +96,22 @@ impl ApplicationHandler for App {
     }
 
     fn device_event(
-    &mut self,
-    _event_loop: &ActiveEventLoop,
-    _device_id: DeviceId,
-    event: DeviceEvent,
-) {
-    if !self.is_mouse_captured {
-        return;
-    }
+        &mut self,
+        _event_loop: &ActiveEventLoop,
+        _device_id: DeviceId,
+        event: DeviceEvent,
+    ) {
+        if !self.is_mouse_captured {
+            return;
+        }
 
-    match event {
-        DeviceEvent::MouseMotion { delta } => {
-            self.camera.rotate(delta.0 as f32, delta.1 as f32);
-        },
-        _ => return,
+        match event {
+            DeviceEvent::MouseMotion { delta } => {
+                self.camera.rotate(delta.0 as f32, delta.1 as f32);
+            }
+            _ => return,
+        }
     }
-}
 }
 
 impl App {
@@ -132,7 +132,7 @@ impl App {
             is_mouse_captured: false,
         }
     }
-    
+
     fn handle_fullscreen(&mut self) {
         let Some(window) = &self.window else { return };
         if self.is_fullscreen {
@@ -147,7 +147,7 @@ impl App {
     pub fn keyboard_input(&mut self, key: KeyCode, state: ElementState) {
         if state == ElementState::Pressed {
             self.pressed_keys.insert(key);
-            match key { 
+            match key {
                 KeyCode::ShiftLeft => self.camera.speed *= 3.0,
                 KeyCode::F11 => self.handle_fullscreen(),
                 KeyCode::Escape => {
@@ -162,34 +162,33 @@ impl App {
             if key == KeyCode::ShiftLeft {
                 self.camera.speed /= 3.0;
             }
-        }; 
+        };
     }
 
     pub fn update_camera(&mut self, dt: f32) {
-    if self.pressed_keys.contains(&KeyCode::KeyW) {
-        self.camera.cmove(MovementDir::Forward, dt);
-    }
+        if self.pressed_keys.contains(&KeyCode::KeyW) {
+            self.camera.cmove(MovementDir::Forward, dt);
+        }
 
-    if self.pressed_keys.contains(&KeyCode::KeyA) {
-        self.camera.cmove(MovementDir::Left, dt);
-    }
+        if self.pressed_keys.contains(&KeyCode::KeyA) {
+            self.camera.cmove(MovementDir::Left, dt);
+        }
 
-    if self.pressed_keys.contains(&KeyCode::KeyD) {
-        self.camera.cmove(MovementDir::Right, dt);
-    }
+        if self.pressed_keys.contains(&KeyCode::KeyD) {
+            self.camera.cmove(MovementDir::Right, dt);
+        }
 
-    if self.pressed_keys.contains(&KeyCode::KeyS) {
-        self.camera.cmove(MovementDir::Backward, dt);
-    }
+        if self.pressed_keys.contains(&KeyCode::KeyS) {
+            self.camera.cmove(MovementDir::Backward, dt);
+        }
 
-    if self.pressed_keys.contains(&KeyCode::Space) {
-        self.camera.cmove(MovementDir::Up, dt);
-    }
+        if self.pressed_keys.contains(&KeyCode::Space) {
+            self.camera.cmove(MovementDir::Up, dt);
+        }
 
-    if self.pressed_keys.contains(&KeyCode::ControlLeft) {
-        self.camera.cmove(MovementDir::Down, dt);
-    }
-
+        if self.pressed_keys.contains(&KeyCode::ControlLeft) {
+            self.camera.cmove(MovementDir::Down, dt);
+        }
     }
 
     fn move_cursor(&mut self, x: f32, y: f32) {
@@ -207,20 +206,24 @@ impl App {
     fn mouse_input(&mut self, button: MouseButton) {
         if button == MouseButton::Left {
             if !self.is_mouse_captured {
-                self.set_cursor_grab(true); 
+                self.set_cursor_grab(true);
             }
         }
     }
 
     fn set_cursor_grab(&mut self, capture: bool) {
         let Some(window) = &self.window else { return };
-        
+
         if capture {
-            if window.set_cursor_grab(CursorGrabMode::Locked).is_err() { return };
+            if window.set_cursor_grab(CursorGrabMode::Locked).is_err() {
+                return;
+            };
             window.set_cursor_visible(false);
             self.is_mouse_captured = true;
         } else {
-            if window.set_cursor_grab(CursorGrabMode::None).is_err() {return };
+            if window.set_cursor_grab(CursorGrabMode::None).is_err() {
+                return;
+            };
             window.set_cursor_visible(true);
             self.is_mouse_captured = false;
         }

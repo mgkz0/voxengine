@@ -1,17 +1,45 @@
-use crate::objects::{mesh::Mesh, transform::Transform};
+use glam::{EulerRot, Mat4, Vec3};
 
+use crate::objects::mesh::Mesh;
+
+pub mod block;
 pub mod camera;
+pub mod collision;
 pub mod mesh;
-pub mod transform;
+pub mod player;
 pub mod ubo;
 
-pub struct Object {
+// Game Object
+pub struct GO {
     pub mesh: Mesh,
-    pub transform: Transform,
+    pub pos: Vec3,
+    pub rot: Vec3,
+    pub scale: Vec3,
 }
 
-impl Object {
-    pub fn new(mesh: Mesh, transform: Transform) -> Self {
-        Self { mesh, transform }
+impl GO {
+    pub fn new(mesh: Mesh, pos: Vec3, rot: Vec3, scale: Vec3) -> Self {
+        Self {
+            mesh,
+            pos,
+            rot,
+            scale,
+        }
+    }
+
+    pub fn translate_mat(&self) -> Mat4 {
+        glam::Mat4::from_translation(self.pos)
+    }
+
+    pub fn rot_mat(&self) -> Mat4 {
+        glam::Mat4::from_euler(EulerRot::XYZ, self.rot.x, self.rot.y, self.rot.z)
+    }
+
+    pub fn scale_mat(&self) -> Mat4 {
+        glam::Mat4::from_scale(self.scale)
+    }
+
+    pub fn model_mat(&self) -> Mat4 {
+        self.translate_mat() * self.rot_mat() * self.scale_mat()
     }
 }
