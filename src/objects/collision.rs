@@ -5,6 +5,7 @@ use crate::objects::GO;
 pub enum Collider {
     AABB { min: Vec3, max: Vec3 },
     Sphere { center: Vec3, radius: f32 },
+    Capsule { center: Vec3, radius: f32, height: f32 }
 }
 
 impl Collider {
@@ -34,13 +35,23 @@ impl Collider {
         Self::Sphere { center, radius }
     }
 
+    fn transform_capsule(center: Vec3, radius: &f32, height: &f32, scale: Vec3, model_mat: Mat4) -> Self {
+        let center = model_mat.transform_point3(center);
+        let radius = radius * scale.abs().max_element();
+        let height = height * scale.y;
+        Self::Capsule { center, radius, height }
+    }
+
     pub fn model(&self, obj: GO) -> Self {
         match self {
             Self::AABB { min, max } => {
                 Self::transform_aabb(&min, &max, obj.model_mat())
-            }
+            },
             Self::Sphere { center, radius } => {
                 Self::transform_sphere(*center, radius, obj.scale, obj.model_mat())
+            },
+            Self::Capsule { center, radius, height } => {
+                Self::transform_capsule(*center, radius, height, obj.scale, obj.model_mat())
             }
         }
     }
