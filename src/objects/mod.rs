@@ -2,12 +2,12 @@ use glam::{EulerRot, Mat4, Vec3};
 
 use crate::objects::mesh::Mesh;
 
+pub mod block;
 pub mod camera;
 pub mod collision;
 pub mod mesh;
-pub mod ubo;
 pub mod player;
-pub mod block;
+pub mod ubo;
 
 // Game Object
 pub struct GO {

@@ -5,9 +5,8 @@ pub struct Block {
     pub collider: Option<Collider>,
 }
 
-
 impl Block {
     pub fn new(obj: GO, collider: Option<Collider>) -> Self {
-        Self {obj, collider}
+        Self { obj, collider }
     }
 }

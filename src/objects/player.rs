@@ -5,6 +5,7 @@ use crate::objects::{camera::Camera, collision::Collider};
 pub enum GameMode {
     Walk,
     Fly,
+    Spec,
 }
 
 pub enum MovementDir {
@@ -23,6 +24,9 @@ pub enum ViewMode {
 
 const THIRDP_VIEW_Y_SCALE: f32 = 1.5;
 
+const DEFAULT_PLAYER_SPEED: f32 = 1.0;
+const DEFAULT_PLAYER_ROT: Vec3 = Vec3::new(0.0, 0.0_f32.to_radians(), 0.0);
+
 pub struct Player {
     pub pos: Vec3,
     pub rot: Vec3,
@@ -35,6 +39,28 @@ pub struct Player {
 }
 
 impl Player {
+    pub fn new(
+        pos: Vec3,
+        rot: Vec3,
+        height: f32,
+        speed: f32,
+        collider: Option<Collider>,
+        gamemode: GameMode,
+        viewmode: ViewMode,
+    ) -> Self {
+        let camera = Camera::new(pos, rot);
+        Self {
+            pos,
+            rot,
+            camera,
+            speed,
+            height,
+            collider,
+            gamemode,
+            viewmode,
+        }
+    }
+
     pub fn forward(&self) -> Vec3 {
         let (sin_y, cos_y) = self.rot.y.sin_cos();
         let (sin_x, cos_x) = self.rot.x.sin_cos();
@@ -48,21 +74,20 @@ impl Player {
     pub fn up(&self) -> Vec3 {
         self.forward().cross(self.right()).normalize()
     }
-    
+
     fn mv_camera(&mut self) {
         match self.viewmode {
             ViewMode::FirstPerson => {
                 let mut pos = self.pos;
                 pos.y += self.height;
                 self.camera.pos = pos;
-            },
+            }
             ViewMode::ThirdPerson => {
+                let (sin_y, cos_y) = self.rot.y.sin_cos();
                 let mut pos = self.pos;
                 pos.y += self.height * THIRDP_VIEW_Y_SCALE;
-                let (sin_y, cos_y) = self.rot.y.sin_cos();
                 pos.x -= sin_y * self.height;
                 pos.z -= cos_y * self.height;
-                pos.z -= self.height;
                 self.camera.pos = pos;
             }
         }
@@ -85,5 +110,4 @@ impl Player {
         self.camera.rotate(dx, dy);
         self.rot.y += dx * self.camera.sens;
     }
-
 }

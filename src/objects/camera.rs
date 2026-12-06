@@ -1,18 +1,4 @@
-use glam::{
-    Mat4, Vec3,
-    camera,
-};
-
-const CAMERA_ROLL: f32 = 0.0;
-
-pub enum MovementDir {
-    Forward,
-    Backward,
-    Right,
-    Left,
-    Up,
-    Down,
-}
+use glam::{Mat4, Vec3, camera};
 
 pub struct Camera {
     pub pos: Vec3,
@@ -20,19 +6,17 @@ pub struct Camera {
     pub fov: f32,
     pub near: f32,
     pub far: f32,
-    pub speed: f32,
     pub sens: f32,
 }
 
 impl Camera {
-    pub fn new(pos: Vec3, speed: f32) -> Self {
+    pub fn new(pos: Vec3, rot: Vec3) -> Self {
         Self {
             pos,
-            rot: Vec3::new(0.0, 0.0_f32.to_radians(), CAMERA_ROLL),
+            rot,
             fov: 70.0_f32.to_radians(),
             near: 0.1,
             far: 1000.0,
-            speed,
             sens: 0.004,
         }
     }
@@ -50,9 +34,10 @@ impl Camera {
     pub fn up(&self) -> Vec3 {
         self.forward().cross(self.right()).normalize()
     }
-    
+
     pub fn proj_mat(&self, aspect_ratio: f32) -> Mat4 {
-        let mut proj = camera::lh::proj::vulkan::perspective(self.fov, aspect_ratio, self.near, self.far);
+        let mut proj =
+            camera::lh::proj::vulkan::perspective(self.fov, aspect_ratio, self.near, self.far);
         proj.y_axis.y *= -1.0;
         proj
     }
