@@ -2,12 +2,6 @@ use glam::Vec3;
 
 use crate::objects::{camera::Camera, collision::Collider};
 
-pub enum GameMode {
-    Walk,
-    Fly,
-    Spec,
-}
-
 pub enum MovementDir {
     Forward,
     Backward,
@@ -26,16 +20,17 @@ const THIRDP_VIEW_Y_SCALE: f32 = 1.5;
 
 const DEFAULT_PLAYER_SPEED: f32 = 1.0;
 const DEFAULT_PLAYER_ROT: Vec3 = Vec3::new(0.0, 0.0_f32.to_radians(), 0.0);
+const DEFAULT_PLAYER_RUN_MODIF: f32 = 3.0;
 
 pub struct Player {
     pub pos: Vec3,
     pub rot: Vec3,
-    pub camera: Camera,
-    pub speed: f32,
-    pub height: f32,
-    pub collider: Option<Collider>,
-    pub gamemode: GameMode,
-    pub viewmode: ViewMode,
+    camera: Camera,
+    speed: f32,
+    run_modif: f32,
+    height: f32,
+    collider: Option<Collider>,
+    viewmode: ViewMode,
 }
 
 impl Player {
@@ -44,8 +39,8 @@ impl Player {
         rot: Vec3,
         height: f32,
         speed: f32,
+        run_modif: f32,
         collider: Option<Collider>,
-        gamemode: GameMode,
         viewmode: ViewMode,
     ) -> Self {
         let camera = Camera::new(pos, rot);
@@ -54,9 +49,9 @@ impl Player {
             rot,
             camera,
             speed,
+            run_modif,
             height,
             collider,
-            gamemode,
             viewmode,
         }
     }

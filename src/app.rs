@@ -3,8 +3,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use crate::backend::{GraphicsBackend, vulkan::VulkanBackend};
-use crate::objects::Object;
-use crate::objects::camera::{Camera, MovementDir};
+use crate::objects::block::Block;
+use crate::objects::{player::{Player, MovementDir}, GO};
 use glam::Vec3;
 use winit::event::{DeviceEvent, DeviceId, ElementState, MouseButton};
 use winit::keyboard::KeyCode;
@@ -24,8 +24,8 @@ pub struct App {
     pub width: u32,
     pub window: Option<Arc<Window>>,
     pub backend: Box<dyn GraphicsBackend>,
-    pub objects: Vec<Object>,
-    pub camera: Camera,
+    pub blocks: Vec<Block>,
+    pub player: Player,
     pub last_frame: Instant,
     pub pressed_keys: HashSet<KeyCode>,
     pub last_mouse_position: Option<(f32, f32)>,

@@ -34,6 +34,8 @@ pub struct Mesh {
     pub indices: Option<Vec<u32>>,
     pub max: Vec3,
     pub min: Vec3,
+    pub center: Vec3,
+    pub radius: f32,
 }
 
 impl Mesh {
@@ -48,11 +50,15 @@ impl Mesh {
             max = max.max(pos);
         }
 
+        let center = (min + max) * 0.5;
+        let radius = (max - min).length() * 0.5;
         Self {
             vertices,
             indices,
             max,
             min,
+            center,
+            radius,
         }
     }
 }
