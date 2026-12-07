@@ -4,7 +4,10 @@ use std::time::Instant;
 
 use crate::backend::{GraphicsBackend, vulkan::VulkanBackend};
 use crate::objects::block::Block;
-use crate::objects::{player::{Player, MovementDir}, GO};
+use crate::objects::{
+    GO,
+    player::{MovementDir, Player},
+};
 use glam::Vec3;
 use winit::event::{DeviceEvent, DeviceId, ElementState, MouseButton};
 use winit::keyboard::KeyCode;
