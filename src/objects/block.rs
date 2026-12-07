@@ -1,6 +1,7 @@
 use crate::objects::{GO, collision::Collider};
 
 pub struct Block {
+    pub id: usize,
     pub obj: GO,
     pub collider: Option<Collider>,
 }
