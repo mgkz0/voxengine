@@ -1,6 +1,8 @@
 pub mod app;
 pub mod backend;
 pub mod objects;
+pub mod world;
+
 
 use crate::app::App;
 use crate::objects::{
