@@ -15,9 +15,11 @@ pub const COL_SIZE: u16 = 32;
 pub const CHUNK_HEIGHT: u16 = 64;
 pub const DEF_CHUNK_IDX: i16 = 0;
 pub const COL_AREA: u16 = COL_SIZE * COL_SIZE;
+pub const DEF_RENDER_DISTANCE: u8 = 5;
 
 pub struct World {
     pub player: Player,
+    pub render_distance: u8,
     columns: HashMap<u64, Column>,
 }
 
