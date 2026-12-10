@@ -2,6 +2,7 @@ use glam::{Mat4, Vec3};
 
 use crate::objects::GO;
 
+#[derive(Clone, Copy, Debug)]
 pub enum Collider {
     AABB {
         min: Vec3,
@@ -16,6 +17,7 @@ pub enum Collider {
         radius: f32,
         height: f32,
     },
+    Mesh, // TODO implement Mesh colliders & Implement transform for it.
 }
 
 impl Collider {
@@ -73,6 +75,7 @@ impl Collider {
                 radius,
                 height,
             } => Self::transform_capsule(*center, radius, height, obj.scale, obj.model_mat()),
+            _ => self.clone(), // TODO implement Mesh colliders & Implement transform for it.
         }
     }
 }
