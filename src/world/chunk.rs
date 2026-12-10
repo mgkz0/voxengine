@@ -1,8 +1,42 @@
 use std::collections::HashMap;
 
+use glam::Vec3;
+
 use crate::objects::block::Block;
 use crate::objects::collision::Collider;
 use crate::world::{CHUNK_HEIGHT, COL_AREA, COL_SIZE};
+
+fn spread(v: i32) -> u64 {
+    let mut v = v as u64;
+    v = (v | (v << 16)) & 0x0000_FFFF_0000_FFFF;
+    v = (v | (v << 8)) & 0x00FF_00FF_00FF_00FF;
+    v = (v | (v << 4)) & 0x0F0F_0F0F_0F0F_0F0F;
+    v = (v | (v << 2)) & 0x3333_3333_3333_3333;
+    v = (v | (v << 1)) & 0x5555_5555_5555_5555;
+    v
+}
+
+pub struct ChunkPos {
+    pub x: i32,
+    pub y: i32,
+    pub z: i32,
+}
+
+impl ChunkPos {
+    pub fn new(x: i32, y: i32, z: i32) -> Self {
+        Self { x, y, z }
+    }
+    pub fn from_world_pos(pos: &Vec3) -> Self {
+        let x = pos.x.floor() as i32 / COL_SIZE as i32;
+        let z = pos.z.floor() as i32 / COL_SIZE as i32;
+        let y = pos.y.floor() as i32 / CHUNK_HEIGHT as i32;
+        Self::new(x, y, z)
+    }
+
+    pub fn col_addr(&self) -> u64 {
+        spread(self.x) + spread(self.y) << 1
+    }
+}
 
 pub enum ColType {
     AABB,
@@ -28,6 +62,7 @@ impl ColType {
 pub struct BlockMeta {
     pub rot: [u16; 3],
     pub col: ColType,
+    // TODO ADD Block durability field to Block & BlockMeta
 }
 
 impl BlockMeta {
@@ -60,6 +95,15 @@ impl BlockPos {
         let z = (idx / COL_SIZE) % COL_SIZE;
         Self::new(x, y, z)
     }
+
+    pub fn from_world_pos(pos: &Vec3) -> Self {
+        let chunk_pos = ChunkPos::from_world_pos(pos);
+        let pos = pos.floor().as_ivec3();
+        let x = (pos.x - (chunk_pos.x * COL_SIZE as i32)) as u16;
+        let z = (pos.z - (chunk_pos.z * COL_SIZE as i32)) as u16;
+        let y = (pos.y - (chunk_pos.y * CHUNK_HEIGHT as i32)) as u16;
+        Self::new(x, y, z)
+    }
 }
 
 // Block encodings: 1 bit of blocks - if 1 that mean that block have meta, if 0 that mean they not.
@@ -87,13 +131,56 @@ impl Chunk {
         self.blocks[pos.addr()] & META_FLAG != 0
     }
 
-    pub fn set_block(&mut self, pos: &BlockPos, block: &Block) {
+    pub fn set(&mut self, pos: &BlockPos, block: &Block) {
         if !block.is_default() {
             let meta = BlockMeta::from_block(block);
             self.block_meta.insert(pos.addr(), meta);
             self.blocks[pos.addr()] = block.id | META_FLAG;
         } else {
             self.blocks[pos.addr()] = block.id & BLOCK_ID_MASK;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use glam::Vec3;
+
+    use crate::world::chunk::{BlockPos, ChunkPos};
+    // (world_pos, chunk_pos, block_loc_pos)
+    fn get_test_poses() -> [(Vec3, ChunkPos, BlockPos); 4] {
+        [
+            (
+                Vec3::new(15.0, 6.0, 46.0),
+                ChunkPos::new(0, 0, 1),
+                BlockPos::new(15, 6, 14),
+            ),
+            (
+                Vec3::new(-76.0, 100.0, 0.0),
+                ChunkPos::new(-3, 1, 0),
+                BlockPos::new(20, 36, 0),
+            ),
+            (
+                Vec3::new(-33.0, 10.0, -67.0),
+                ChunkPos::new(-2, 0, -3),
+                BlockPos::new(31, 10, 29),
+            ),
+            (
+                Vec3::new(0.0, 0.0, 0.0),
+                ChunkPos::new(0, 0, 0),
+                BlockPos::new(0, 0, 0),
+            ),
+        ]
+    }
+
+    #[test]
+    fn test_world_to_chunk_and_block_pos() {
+        let poses = get_test_poses();
+        for (w_pos, c_test, b_test) in &poses {
+            let c_pos = ChunkPos::from_world_pos(w_pos);
+            let b_pos = BlockPos::from_world_pos(w_pos);
+            assert!(c_pos.x == c_test.x && c_pos.y == c_test.y && c_pos.z == c_test.z);
+            assert!(b_pos.x == b_test.x && b_pos.y == b_test.y && b_pos.z == b_test.z);
         }
     }
 }

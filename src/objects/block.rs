@@ -2,6 +2,7 @@ use glam::Vec3;
 
 use crate::objects::{GO, collision::Collider};
 
+// TODO ADD Block durability field to Block & BlockMeta
 pub struct Block {
     pub id: u16,
     pub obj: GO,
