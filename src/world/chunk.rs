@@ -3,6 +3,8 @@ use std::collections::HashMap;
 use glam::Vec3;
 
 use crate::objects::block::{Block, BlockMeta};
+use crate::objects::mesh::{Mesh, V};
+use crate::world::mc_tables::{CORNERS, EDGE_TABLE, EDGES, TRI_TABLE};
 use crate::world::{CHUNK_HEIGHT, COL_SIZE};
 
 fn spread(v: i32) -> u64 {
@@ -13,6 +15,11 @@ fn spread(v: i32) -> u64 {
     v = (v | (v << 2)) & 0x3333_3333_3333_3333;
     v = (v | (v << 1)) & 0x5555_5555_5555_5555;
     v
+}
+
+fn interpolate(a: Vec3, b: Vec3, da: f32, db: f32) -> Vec3 {
+    let t = da / (da - db);
+    a + (b - a) * t
 }
 
 pub struct ChunkPos {
@@ -165,6 +172,87 @@ impl Chunk {
             self.blocks.insert(pos.addr(), block.id | META_FLAG);
         } else {
             self.blocks.insert(pos.addr(), block.id & BLOCK_ID_MASK);
+        }
+    }
+
+    fn get_density_corners(&self, pos: &LocalPos) -> [i8; 8] {
+        let mut vals: [i8; 8] = [0; 8];
+        for i in 0..8 {
+            let corner = CORNERS[i];
+            let (x, y, z) = (pos.x + corner[0], pos.y + corner[1], pos.z + corner[2]);
+            let dens_pos = LocalPos::new(x, y, z, DENSITY_SIZE, DENSITY_HEIGHT);
+            vals[i] = self.density[dens_pos.addr()];
+        }
+        vals
+    }
+
+    pub fn get_chunk_mesh(&self) -> Mesh {
+        let mut mesh = Mesh::new(Vec::new(), Some(Vec::new()));
+        let range = 0..(CHUNK_HEIGHT * COL_SIZE * COL_SIZE) as usize;
+        for addr in range {
+            let pos = LocalPos::from_addr(addr, false);
+            self.polygonize_cell(pos, &mut mesh);
+        }
+        mesh
+    }
+
+    fn polygonize_cell(&self, b_pos: LocalPos, mesh: &mut Mesh) {
+        let den_vals = self.get_density_corners(&b_pos);
+        let mut cube_idx: usize = 0;
+
+        for i in 0..8 {
+            if den_vals[i] < 0 {
+                cube_idx |= 1 << i;
+            }
+        }
+        let edge_mask = EDGE_TABLE[cube_idx];
+        if edge_mask == 0 {
+            return;
+        };
+
+        let mut edge_vertices: [Option<u32>; 12] = [None; 12];
+        for edge in 0..12 {
+            if edge_mask & (1 << edge) == 0 {
+                continue;
+            }
+
+            let [a, b] = EDGES[edge];
+
+            let ca = CORNERS[a];
+            let cb = CORNERS[b];
+
+            let pa = Vec3::new(
+                (b_pos.x + ca[0]) as f32,
+                (b_pos.y + ca[1]) as f32,
+                (b_pos.z + ca[2]) as f32,
+            );
+            let pb = Vec3::new(
+                (b_pos.x + cb[0]) as f32,
+                (b_pos.y + cb[1]) as f32,
+                (b_pos.z + cb[2]) as f32,
+            );
+
+            let pos = interpolate(pa, pb, den_vals[a] as f32, den_vals[b] as f32);
+
+            edge_vertices[edge] = Some(mesh.vertices.len() as u32);
+
+            mesh.vertices.push(V::new(pos, Vec3::ONE));
+        }
+
+        let triangles = &TRI_TABLE[cube_idx];
+        for i in (0..16).step_by(3) {
+            let e0 = triangles[i];
+            let e1 = triangles[i + 1];
+            let e2 = triangles[i + 2];
+            if e0 < 0 {
+                break;
+            };
+
+            if let Some(indices) = mesh.indices.as_mut() {
+                indices.push(edge_vertices[e0 as usize].unwrap());
+                indices.push(edge_vertices[e1 as usize].unwrap());
+                indices.push(edge_vertices[e2 as usize].unwrap());
+            }
         }
     }
 }

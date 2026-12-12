@@ -1,5 +1,6 @@
 pub mod chunk;
 pub mod column;
+pub mod mc_tables;
 
 use std::collections::HashMap;
 
