@@ -2,9 +2,8 @@ use std::collections::HashMap;
 
 use glam::Vec3;
 
-use crate::objects::block::Block;
-use crate::objects::collision::Collider;
-use crate::world::{CHUNK_HEIGHT, COL_AREA, COL_SIZE};
+use crate::objects::block::{Block, BlockMeta};
+use crate::world::{CHUNK_HEIGHT, COL_SIZE};
 
 fn spread(v: i32) -> u64 {
     let mut v = v as u64;
@@ -36,73 +35,77 @@ impl ChunkPos {
     pub fn col_addr(&self) -> u64 {
         spread(self.x) + spread(self.y) << 1
     }
-}
 
-pub enum ColType {
-    AABB,
-    Sphere,
-    Mesh,
-    None,
-}
+    pub fn neighboors_x_z(&self) -> [ChunkPos; 4] {
+        let (x, y, z) = (self.x, self.y, self.z);
+        [
+            ChunkPos::new(x + 1, y, z),
+            ChunkPos::new(x - 1, y, z),
+            ChunkPos::new(x, y, z + 1),
+            ChunkPos::new(x, y, z - 1),
+        ]
+    }
 
-impl ColType {
-    pub fn from_collider(collider: Option<Collider>) -> Self {
-        let Some(collider) = collider else {
-            return Self::None;
-        };
-        match collider {
-            Collider::AABB { .. } => Self::AABB,
-            Collider::Sphere { .. } => Self::Sphere,
-            Collider::Mesh => Self::Mesh,
-            _ => Self::None,
-        }
+    pub fn neighbors_y(&self) -> [ChunkPos; 2] {
+        [
+            ChunkPos::new(self.x, self.y - 1, self.z),
+            ChunkPos::new(self.x, self.y + 1, self.z),
+        ]
     }
 }
 
-pub struct BlockMeta {
-    pub rot: [u16; 3],
-    pub col: ColType,
-    // TODO ADD Block durability field to Block & BlockMeta
-}
-
-impl BlockMeta {
-    pub fn from_block(block: &Block) -> Self {
-        let col = ColType::from_collider(block.collider);
-        let rot = block.obj.rot.as_u16vec3().to_array();
-        Self { rot, col }
-    }
-}
-
-pub struct BlockPos {
+pub struct LocalPos {
+    size: u16,
+    height: u16,
     pub x: u16,
     pub y: u16,
     pub z: u16,
 }
 
-impl BlockPos {
-    pub fn new(x: u16, y: u16, z: u16) -> Self {
-        Self { x, y, z }
+impl LocalPos {
+    pub fn new(x: u16, y: u16, z: u16, size: u16, height: u16) -> Self {
+        Self {
+            size,
+            height,
+            x,
+            y,
+            z,
+        }
+    }
+
+    pub fn area(&self) -> u16 {
+        self.size * self.size
     }
 
     pub fn addr(&self) -> usize {
-        (self.y * COL_AREA + self.z * COL_SIZE + self.x) as usize
+        (self.y * self.area() + self.z * self.size + self.x) as usize
     }
 
-    pub fn from_addr(&self, idx: usize) -> Self {
-        let idx = idx as u16;
-        let y = idx / COL_AREA;
-        let x = idx % COL_SIZE;
-        let z = (idx / COL_SIZE) % COL_SIZE;
-        Self::new(x, y, z)
+    fn sizes(is_density: bool) -> (u16, u16) {
+        let (size, height) = match is_density {
+            true => (DENSITY_SIZE, DENSITY_HEIGHT),
+            false => (COL_SIZE, CHUNK_HEIGHT),
+        };
+        (size, height)
     }
 
-    pub fn from_world_pos(pos: &Vec3) -> Self {
+    pub fn from_addr(addr: usize, is_density: bool) -> Self {
+        let (size, height) = Self::sizes(is_density);
+        let addr = addr as u16;
+        let y = addr / (size * size);
+        let x = addr % size;
+        let z = (addr / size) % size;
+        Self::new(x, y, z, size, height)
+    }
+
+    pub fn from_world_pos(pos: &Vec3, is_density: bool) -> Self {
+        let (size, height) = Self::sizes(is_density);
         let chunk_pos = ChunkPos::from_world_pos(pos);
         let pos = pos.floor().as_ivec3();
-        let x = (pos.x - (chunk_pos.x * COL_SIZE as i32)) as u16;
-        let z = (pos.z - (chunk_pos.z * COL_SIZE as i32)) as u16;
-        let y = (pos.y - (chunk_pos.y * CHUNK_HEIGHT as i32)) as u16;
-        Self::new(x, y, z)
+        let x = (pos.x - (chunk_pos.x * size as i32)) as u16;
+        let z = (pos.z - (chunk_pos.z * size as i32)) as u16;
+        let y = (pos.y - (chunk_pos.y * height as i32)) as u16;
+        Self::new(x, y, z, size, height)
     }
 }
 
@@ -111,33 +114,57 @@ impl BlockPos {
 const META_FLAG: u16 = 1 << 15;
 const BLOCK_ID_MASK: u16 = !META_FLAG;
 
+// DENSITY ENCODINGS FOR MARCHING CUBES TERRAIN
+const DENSITY_SIZE: u16 = 33;
+const DENSITY_HEIGHT: u16 = 65;
+const DENSITY_LEN: usize = DENSITY_SIZE as usize * DENSITY_SIZE as usize * DENSITY_HEIGHT as usize;
+
 pub struct Chunk {
-    blocks: Box<[u16; 65536]>,
+    pub density: Box<[i8; DENSITY_LEN]>,
+    blocks: HashMap<usize, u16>,
     block_meta: HashMap<usize, BlockMeta>,
 }
 
 impl Chunk {
+    fn generate_density(world_y: i32, surface_y: i32) -> i8 {
+        let value = surface_y - world_y;
+        value.clamp(-127, 127) as i8
+    }
+
     pub fn empty() -> Self {
         Self {
-            blocks: Box::new([0; 65536]),
+            density: Box::new([0; DENSITY_LEN]),
+            blocks: HashMap::new(),
             block_meta: HashMap::new(),
         }
     }
-    pub fn block_id(&self, pos: &BlockPos) -> u16 {
-        self.blocks[pos.addr()] & BLOCK_ID_MASK
+
+    pub fn flat(pos: &ChunkPos, surface_y: i32) -> Self {
+        let mut chunk = Self::empty();
+        for (addr, d) in chunk.density.iter_mut().enumerate() {
+            let loc_pos = LocalPos::from_addr(addr, true);
+            let world_y = pos.y * COL_SIZE as i32 + loc_pos.y as i32;
+            let val = Self::generate_density(world_y, surface_y);
+            *d = val;
+        }
+        chunk
     }
 
-    pub fn has_meta(&self, pos: &BlockPos) -> bool {
-        self.blocks[pos.addr()] & META_FLAG != 0
+    pub fn block_id(&self, pos: &LocalPos) -> u16 {
+        self.blocks[&pos.addr()] & BLOCK_ID_MASK
     }
 
-    pub fn set(&mut self, pos: &BlockPos, block: &Block) {
+    pub fn has_meta(&self, pos: &LocalPos) -> bool {
+        self.blocks[&pos.addr()] & META_FLAG != 0
+    }
+
+    pub fn set_block(&mut self, pos: &LocalPos, block: &Block) {
         if !block.is_default() {
             let meta = BlockMeta::from_block(block);
             self.block_meta.insert(pos.addr(), meta);
-            self.blocks[pos.addr()] = block.id | META_FLAG;
+            self.blocks.insert(pos.addr(), block.id | META_FLAG);
         } else {
-            self.blocks[pos.addr()] = block.id & BLOCK_ID_MASK;
+            self.blocks.insert(pos.addr(), block.id & BLOCK_ID_MASK);
         }
     }
 }
@@ -146,29 +173,32 @@ impl Chunk {
 mod tests {
     use glam::Vec3;
 
-    use crate::world::chunk::{BlockPos, ChunkPos};
+    use crate::world::{
+        CHUNK_HEIGHT, COL_SIZE,
+        chunk::{ChunkPos, LocalPos},
+    };
     // (world_pos, chunk_pos, block_loc_pos)
-    fn get_test_poses() -> [(Vec3, ChunkPos, BlockPos); 4] {
+    fn get_test_poses() -> [(Vec3, ChunkPos, LocalPos); 4] {
         [
             (
                 Vec3::new(15.0, 6.0, 46.0),
                 ChunkPos::new(0, 0, 1),
-                BlockPos::new(15, 6, 14),
+                LocalPos::new(15, 6, 14, COL_SIZE, CHUNK_HEIGHT),
             ),
             (
                 Vec3::new(-76.0, 100.0, 0.0),
                 ChunkPos::new(-3, 1, 0),
-                BlockPos::new(20, 36, 0),
+                LocalPos::new(20, 36, 0, COL_SIZE, CHUNK_HEIGHT),
             ),
             (
                 Vec3::new(-33.0, 10.0, -67.0),
                 ChunkPos::new(-2, 0, -3),
-                BlockPos::new(31, 10, 29),
+                LocalPos::new(31, 10, 29, COL_SIZE, CHUNK_HEIGHT),
             ),
             (
                 Vec3::new(0.0, 0.0, 0.0),
                 ChunkPos::new(0, 0, 0),
-                BlockPos::new(0, 0, 0),
+                LocalPos::new(0, 0, 0, COL_SIZE, CHUNK_HEIGHT),
             ),
         ]
     }
@@ -178,7 +208,7 @@ mod tests {
         let poses = get_test_poses();
         for (w_pos, c_test, b_test) in &poses {
             let c_pos = ChunkPos::from_world_pos(w_pos);
-            let b_pos = BlockPos::from_world_pos(w_pos);
+            let b_pos = LocalPos::from_world_pos(w_pos, false);
             assert!(c_pos.x == c_test.x && c_pos.y == c_test.y && c_pos.z == c_test.z);
             assert!(b_pos.x == b_test.x && b_pos.y == b_test.y && b_pos.z == b_test.z);
         }

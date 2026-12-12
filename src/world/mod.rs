@@ -3,23 +3,29 @@ pub mod column;
 
 use std::collections::HashMap;
 
-use glam::{ISizeVec3, IVec3, Vec3};
+use glam::Vec3;
 
 use self::{chunk::Chunk, column::Column};
 use crate::{
     objects::{block::Block, player::Player},
-    world::chunk::{BlockPos, ChunkPos},
+    world::chunk::{ChunkPos, LocalPos},
 };
 
 pub const COL_SIZE: u16 = 32;
 pub const CHUNK_HEIGHT: u16 = 64;
 pub const DEF_CHUNK_IDX: i16 = 0;
-pub const COL_AREA: u16 = COL_SIZE * COL_SIZE;
 pub const DEF_RENDER_DISTANCE: u8 = 5;
 
+// TODO
+// 1. Add Mesh cubes terrain support & update chunks block representation
+// 1. add chunk rendering
+// 2. add dynamic chunk loading
+// 3. cleanup world api & add base world gen
+// 4. refactor renderer to support world rendering
 pub struct World {
+    pub spawn_pos: Vec3,
     pub player: Player,
-    pub render_distance: u8,
+    pub render_distance: u32,
     columns: HashMap<u64, Column>,
 }
 
@@ -40,12 +46,12 @@ impl World {
 
     pub fn set_block(&mut self, pos: &Vec3, block: &Block) {
         let chunk_pos = ChunkPos::from_world_pos(pos);
-        let block_pos = BlockPos::from_world_pos(pos);
+        let block_pos = LocalPos::from_world_pos(pos, false);
         let Some(chunk) = self.get_mut_chunk(&chunk_pos) else {
             return;
         };
-        chunk.set(&block_pos, block);
+        chunk.set_block(&block_pos, block);
     }
 
-    pub fn generate(&self, spawn_pos: Vec3) {}
+    pub fn generate(&self) {}
 }
